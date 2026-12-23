@@ -4820,7 +4820,7 @@ the IDE and its states (below, "What the lesson's screen chose, on
   images, containers and paths of its own, not the host's (below, "Not
   covered, and known").
 - **A token of gradus for a machine shared with other users** was put off
-  here; entry 46 decides it.
+  here; entry 46 decides it, for the IDE too, whose address holds a key.
 - **The work** is three tasks: the image and its build; the course's
   container and the bridge of `/ide/`, with its checks of `Host` and
   `Origin`; `run` in the container, with the refusal of `.vscode/` and the
@@ -10224,7 +10224,7 @@ Chromium and in Playwright's Firefox 159.
   else, in any case, with the root's dot or not, one of several labels too,
   which names no course; `127.0.0.1` and `localhost` have no `/ide/`. The
   path stays `/ide/<id>/`, so that the bridge's addresses did not change,
-  and its id must be the host's.
+  and its id must be the host's; since entry 46 a key of the course follows it.
   - **The price: the browser must take `*.localhost` for this machine.**
     Chromium and Firefox do. Safari does from macOS 26, by the report of
     WebKit's bug 160504, not tried here; in an earlier one the lesson's IDE
@@ -11071,12 +11071,47 @@ the learner's subscription and run commands in a course's container.
   from the terminal, in the language and the theme of the interface. Every route asks, the files of
   the build too: a rule with no exception is one a test can hold, and one reads every route of the
   package.
+- **A page open while the token was made anew** — its file deleted, or found open to others — loads its own
+  address once more when its stream of the course is refused, and so shows the page that says what to open,
+  not a lesson that no longer moves; one with a text not sent stays, and its chat says that the connection
+  is lost. Tried in Chromium, Firefox and WebKit: one load, no more; with the new
+  address opened in the same browser, a reload brings the lesson back with its IDE.
 - **A script brings it in a header**, `Authorization: Bearer`, from the file. The API does not take it
   from an address, which is written down in more places.
 - **`gradus mcp` reads it from the file** for its `run`, by the course's folder it is given, beside
   which it finds the learner's kits as well. The plan had it in the environment, which would have
   passed it through Claude Code or Codex; now the engine has it neither in its arguments, which every
   user of the machine reads, nor in its environment, nor in the configuration of the server.
+- **The IDE of a course has a key of its own, in its path**: `/ide/{id}/{key}/` on the course's origin,
+  the key an HMAC of the id by the token. gradus gives it to its own pages alone, in the address of the
+  IDE, with its state, and the bridge asks it of each request and each WebSocket, before it says anything
+  of the course, not even that there is one: without it the answer is 403. It is the same as long as the
+  token is, so a restart of gradus leaves the address as it was, and one course's opens no other's.
+  - **In the path, not in a cookie.** gradus's own cookie does not come to that origin, and one of that
+    origin is another site's in a frame of gradus's page. Measured on 2026-12-23 by Playwright's
+    browsers: WebKit 27.2 sends none there, whatever its attributes, and Chromium 159 that refuses the
+    cookies of other sites only a `Partitioned` one.
+  - **Tried with code-server 4.149.1 of the Go kit** in Chromium 159, with the cookies of other sites
+    refused too, Firefox 159 and WebKit 27.2: the workbench, its two WebSockets, the terminal, the show of
+    a file, its service workers, a preview of a picture and a reload of the page work, and a preview of
+    Markdown but in Playwright's Firefox, where it is empty without the key too (entry 45); so does a
+    restart of gradus, tried in Chromium and Firefox. Another program in place of code-server, which read its address, loaded a frame, set a cookie of its
+    own and opened a WebSocket by relative addresses, worked in all three.
+  - **What the container learns of it.** The bridge takes the key off the address, as it did the prefix,
+    and off the `Referer`, of which only an address of the IDE itself is passed on. code-server put the
+    address of the page into the environment of its terminal, as `VSCODE_PROXY_URI`; gradus starts the
+    container of a kit of code-server with a value for it that holds no key. The one loss: in a kit of the
+    learner's own with code-server's proxy of ports on, which the kits of the binary have off, a link to a
+    port leads nowhere.
+  - **It is no secret from the course itself**: a script of the IDE reads the address of its page, and may
+    hand it to a program of the container. It opens there the IDE it came from, and nothing else: not
+    gradus's API, whose cookie a browser holds back from another site's request and whose token a key
+    does not give, nor another course's IDE. The container has no network to use it by.
+  - **No other site is told the address** by a link of the IDE: the bridge adds `Referrer-Policy:
+    same-origin` to each answer, after the interface's own, if it has one, and a browser takes the last. A
+    page of the interface may still loosen it by a word of its own, as its script may send the address.
+  - **An address that opens no more**, after the token was made anew, gives a page that says to open the
+    lesson again, in the language and the theme of the interface, in the lesson's frame too.
 - **It is printed in that address alone.** The type of the token does not print itself, so no line of
   the log holds it by mistake. The checks of `Host` and `Origin` stay as they were.
 
@@ -11086,10 +11121,11 @@ the learner's subscription and run commands in a course's container.
 - Another user who reads the address where it was written: a log of gradus that others may read, or
   the arguments of a browser that a link in a terminal starts, which stay readable as long as it runs.
   A browser already open, or the address pasted, leaves none.
+- A gradus that runs while the token is made anew, by another gradus of the folder: it keeps the one it
+  started with, `gradus mcp` reads the new one, and the tutor's commands are refused, 401, until that
+  gradus is started again.
 - A server of another user on another port of 127.0.0.1, once the learner opens it themselves: the
   browser sends it the cookies of 127.0.0.1, whatever the port.
-- The IDE of a course, on an origin of its own, where the cookie does not come: it is still open, a
-  row of `run/DEBT.md`.
 
 **Rejected.**
 
@@ -11098,5 +11134,9 @@ the learner's subscription and run commands in a course's container.
   learner with a second browser, or a preview of the link, to start gradus again.
 - **`SameSite=Lax`**, with which a redirect would do: it lets another site's link open a page of
   gradus with the cookie at once, and the one page costs less than to weigh each GET for it.
+- **A pass that opens the IDE once, changed for a cookie of its origin**, for the IDE: see above; it would
+  take two cookies, and WebKit would open no IDE at all.
+- **The key taken out of the pages of the kit's interface**, by a change of its answers: the bridge changes
+  none (entry 35), and a script reads its address all the same.
 - **A password, or an account**: there is one learner (entry 8).
 - **A socket of the system in place of a port**, which has an owner: a browser opens none.

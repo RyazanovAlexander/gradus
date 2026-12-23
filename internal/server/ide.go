@@ -17,6 +17,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/example"
 	"github.com/RyazanovAlexander/gradus/internal/image"
+	"github.com/RyazanovAlexander/gradus/internal/token"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/kits"
 )
@@ -58,8 +59,8 @@ type IDE interface {
 	Painter
 }
 
-// idePrefix is the path of the bridge, on the origin of the course's IDE (ideCourse): /ide/{id}/ is
-// the kit's web interface in the container of the course.
+// idePrefix begins the path of the bridge, on the origin of the course's IDE (ideCourse):
+// /ide/{id}/{key}/ is the kit's web interface in the container of the course (idePath).
 const idePrefix = "/ide/"
 
 // ideState is the state of the course's IDE as the screen takes it: that of its container —
@@ -110,9 +111,9 @@ type buildView struct {
 	Disk     string `json:"disk,omitempty"`
 }
 
-// stateOfIDE is the state of the IDE of the course for a page of gradus asked for at host, whose port
-// is the address's, env giving what stands beside a failure.
-func stateOfIDE(ctx context.Context, env Environment, host, id string, state image.State, kit kits.Kit, lang string) ideState {
+// stateOfIDE is the state of the IDE of a course, whose address (ideAddress) it gives once a container
+// has it, env giving what stands beside a failure.
+func stateOfIDE(ctx context.Context, env Environment, address string, state image.State, kit kits.Kit, lang string) ideState {
 	s := ideState{State: stateIn(state, kit, lang), Kit: kit.ID, Interface: kit.Container.Interface()}
 	switch state.State {
 	case image.Failed:
@@ -122,8 +123,7 @@ func stateOfIDE(ctx context.Context, env Environment, host, id string, state ima
 	}
 	switch state.State {
 	case container.Starting, container.Running, container.Crashed:
-		address := url.URL{Scheme: "http", Host: ideHost(id, host), Path: idePrefix + id + "/"}
-		s.Address = address.String()
+		s.Address = address
 	case image.NotBuilt:
 		if kit.Hosts != nil {
 			s.Hosts = make([]hostView, 0, len(kit.Hosts))
@@ -151,13 +151,13 @@ func stateOfIDE(ctx context.Context, env Environment, host, id string, state ima
 // kit that is ready, or of none, as the containers say; of one gradus may not run now, that of its
 // container if it lives — started from files the learner confirmed, it goes on to its ordinary end —,
 // and else no-kit, Docker not asked (DECISIONS.md, entry 45).
-func ideOf(ctx context.Context, ide IDE, env Environment, host, id string, named kits.Named, lang string) ideState {
+func ideOf(ctx context.Context, ide IDE, env Environment, address, id string, named kits.Named, lang string) ideState {
 	if named.Standing == kits.Ready || named.Standing == kits.NoKit {
-		return stateOfIDE(ctx, env, host, id, ide.State(ctx, id, named.Kit), named.Kit, lang)
+		return stateOfIDE(ctx, env, address, ide.State(ctx, id, named.Kit), named.Kit, lang)
 	}
 	s := ideState{State: image.State{State: container.NoKit}, Kit: named.ID}
 	if state, kit, lives := ide.Living(id, named.ID); lives {
-		s = stateOfIDE(ctx, env, host, id, state, kit, lang)
+		s = stateOfIDE(ctx, env, address, state, kit, lang)
 	}
 	s.Why = named.Standing
 	return s
@@ -165,7 +165,7 @@ func ideOf(ctx context.Context, ide IDE, env Environment, host, id string, named
 
 // routeIDE adds what the screen asks of a course's IDE: its state, and its start, in the language of
 // the interface, lang.
-func routeIDE(mux *http.ServeMux, tu *tutor.Tutor, ide IDE, env Environment, lang func() string) {
+func routeIDE(mux *http.ServeMux, tu *tutor.Tutor, ide IDE, env Environment, key token.Token, lang func() string) {
 	mux.HandleFunc("GET /api/courses/{id}/ide", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 		if !tu.Store().Has(id) {
@@ -178,10 +178,10 @@ func routeIDE(mux *http.ServeMux, tu *tutor.Tutor, ide IDE, env Environment, lan
 			return
 		}
 		waitForDocker(w)
-		writeJSON(w, http.StatusOK, ideOf(r.Context(), ide, env, r.Host, id, named, lang()))
+		writeJSON(w, http.StatusOK, ideOf(r.Context(), ide, env, ideAddress(id, r.Host, key), id, named, lang()))
 	})
 	mux.HandleFunc("POST /api/courses/{id}/ide", func(w http.ResponseWriter, r *http.Request) {
-		startIDE(w, r, tu, ide, env, lang())
+		startIDE(w, r, tu, ide, env, key, lang())
 	})
 }
 
@@ -194,7 +194,7 @@ func routeIDE(mux *http.ServeMux, tu *tutor.Tutor, ide IDE, env Environment, lan
 // gradus stops. The body is JSON though it says nothing, as
 // for the request of the next lesson (askLesson): a page of another site cannot send JSON without
 // a preflight.
-func startIDE(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, env Environment, lang string) {
+func startIDE(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, env Environment, key token.Token, lang string) {
 	var body struct{}
 	if !readJSON(w, r, &body, `{}`, errLongBody) {
 		return
@@ -213,7 +213,7 @@ func startIDE(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, 
 			return
 		}
 		if named.Standing != kits.Ready && named.Standing != kits.NoKit {
-			state = ideOf(r.Context(), ide, env, r.Host, id, named, lang)
+			state = ideOf(r.Context(), ide, env, ideAddress(id, r.Host, key), id, named, lang)
 			break
 		}
 		started, err := ide.Start(r.Context(), id, named.Kit, course.WorkspacePath(tu.Store().Folder(id)))
@@ -229,7 +229,7 @@ func startIDE(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, 
 			fail(w, err)
 			return
 		}
-		state = stateOfIDE(r.Context(), env, r.Host, id, started, named.Kit, lang)
+		state = stateOfIDE(r.Context(), env, ideAddress(id, r.Host, key), started, named.Kit, lang)
 		break
 	}
 	status := http.StatusConflict
@@ -250,9 +250,9 @@ func startIDE(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, 
 // it. The name of a step is in the language lang gives as each state is asked, and the course's kit is
 // the one kitOf gives then. A change of the course's container wakes it, a goal confirmed among them
 // (IDE.Rekit) and a kit of the learner's own confirmed (IDE.Wake), and a change of the build of the course's kit's image alone, watched anew when the
-// kit changes: the build of another kit wakes no course but its own (DECISIONS.md, entry 41). host is
-// the one the page asked for the stream at, whose port the address of the IDE has.
-func watchIDE(ctx context.Context, host string, ide IDE, env Environment, id string, kitOf func() kits.Named, lang func() string) (states <-chan ideState, stop func()) {
+// kit changes: the build of another kit wakes no course but its own (DECISIONS.md, entry 41). address
+// is that of the IDE for the page that asked for the stream (ideAddress).
+func watchIDE(ctx context.Context, address string, ide IDE, env Environment, id string, kitOf func() kits.Named, lang func() string) (states <-chan ideState, stop func()) {
 	ctx, cancel := context.WithCancel(ctx)
 	out := make(chan ideState, 1)
 	changed, unwatch := ide.Watch(id)
@@ -277,7 +277,7 @@ func watchIDE(ctx context.Context, host string, ide IDE, env Environment, id str
 					built, unbuilt = env.Watch(named.ID)
 				}
 			}
-			state := ideOf(ctx, ide, env, host, id, named, lang())
+			state := ideOf(ctx, ide, env, address, id, named, lang())
 			if ctx.Err() != nil {
 				return
 			}
@@ -312,30 +312,44 @@ func watchIDE(ctx context.Context, host string, ide IDE, env Environment, id str
 	}
 }
 
-// bridge answers the origin of a course's IDE (entry 45), where nothing is but /ide/{id}/… of that
-// course: any other path, and another course's, is 404. It answers by the kit's web interface,
+// bridge answers the origin of a course's IDE (entry 45), where nothing is but /ide/{id}/{key}/… of that
+// course: any other path, and another course's, is 404. The key is asked of each request, a WebSocket
+// too, before anything is said of the course: without it, or with another, the answer is 403 and the
+// page that says where the address is (entry 46). It answers by the kit's web interface,
 // code-server for one, in the container of the course (entry 35), through the transport of its
-// bridge: the prefix /ide/{id} taken off, the Host passed as it came — code-server compares the
+// bridge: the prefix /ide/{id}/{key} taken off, of the address and of the Referer, so
+// that no program there reads the key in a request, the Host passed as it came — code-server compares the
 // Origin of a WebSocket with it —, and the answers passed with their headers as they are, so that a
 // file of workspace/ that code-server gives keeps its own Content-Security-Policy, with sandbox, and
 // its nosniff, and the workbench is not refused a frame by gradus's policy; two policies are added
-// beside them, that no site but gradus may frame them and ideGuard (idePolicies). An upgrade to a
+// beside them, that no site but gradus may frame them and ideGuard (idePolicies), and one that keeps the
+// address of the page from other sites. An upgrade to a
 // WebSocket must come from this very origin: one of another, or with none, is refused, 403, since
-// code-server takes a WebSocket with no Origin, and a check of the site covers no GET. /ide/{id} is
-// sent to /ide/{id}/, whose relative addresses the workbench loads; a course that is not there is
+// code-server takes a WebSocket with no Origin, and a check of the site covers no GET. /ide/{id}/{key}
+// is sent to the same with a slash, whose relative addresses the workbench loads; a course that is not there is
 // 404, and one whose container neither starts nor runs 503: a page that reaches the bridge starts
 // nothing.
-func bridge(tu *tutor.Tutor, ide IDE) http.Handler {
+func bridge(tu *tutor.Tutor, ide IDE, set Settings, key token.Token) http.Handler {
 	quiet := log.New(io.Discard, "", 0)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		below, bridged := strings.CutPrefix(r.URL.EscapedPath(), idePrefix)
-		id, rest, found := strings.Cut(below, "/")
-		if of, _ := ideCourse(r.Host); !bridged || id != of || !tu.Store().Has(id) {
-			http.Error(w, "there is only the IDE of a course here, at "+idePrefix+"{id}/", http.StatusNotFound)
+		id, below, _ := strings.Cut(below, "/")
+		given, rest, found := strings.Cut(below, "/")
+		if of, _ := ideCourse(r.Host); !bridged || id != of {
+			ideNotFound(w)
 			return
 		}
+		if !key.Opens(ideKey(id), given) {
+			writeGate(w, http.StatusForbidden, ideFramers(r.Host), "", said(set.Language(), set.Theme(), shutTitle, shutWhat))
+			return
+		}
+		if !tu.Store().Has(id) {
+			ideNotFound(w)
+			return
+		}
+		prefix := idePath(id, key)
 		if !found {
-			target := idePrefix + id + "/"
+			target := prefix
 			if r.URL.RawQuery != "" {
 				target += "?" + r.URL.RawQuery
 			}
@@ -364,6 +378,10 @@ func bridge(tu *tutor.Tutor, ide IDE) http.Handler {
 				pr.Out.URL.Path = path
 				pr.Out.URL.RawPath = "/" + rest
 				pr.Out.Host = pr.In.Host
+				pr.Out.Header.Del("Referer")
+				if referer := refererBelow(pr.In, prefix); referer != "" {
+					pr.Out.Header.Set("Referer", referer)
+				}
 			},
 			ErrorHandler: func(w http.ResponseWriter, _ *http.Request, err error) {
 				http.Error(w, "code-server in the course's container did not answer: "+err.Error(), http.StatusBadGateway)
@@ -377,6 +395,9 @@ func bridge(tu *tutor.Tutor, ide IDE) http.Handler {
 				for _, policy := range idePolicies(id, r.Host) {
 					response.Header.Add("Content-Security-Policy", policy)
 				}
+				// The key is in the address of the page, which no other site is told: of several policies
+				// the browser takes the last it knows.
+				response.Header.Add("Referrer-Policy", "same-origin")
 				return nil
 			},
 			// A WebSocket closed by the page, or by a container that stopped, is no fault to report.
@@ -390,6 +411,11 @@ func bridge(tu *tutor.Tutor, ide IDE) http.Handler {
 		_ = rc.SetWriteDeadline(time.Time{})
 		proxy.ServeHTTP(w, r)
 	})
+}
+
+// ideNotFound answers a path of an IDE's origin where there is none.
+func ideNotFound(w http.ResponseWriter) {
+	http.Error(w, "there is only the IDE of a course here, at the address its lesson has", http.StatusNotFound)
 }
 
 // isUpgrade says whether the request asks to upgrade its connection, by Upgrade or by the token of

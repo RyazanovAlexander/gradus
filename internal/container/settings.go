@@ -31,6 +31,19 @@ func coverSettings(kit kits.Kit) []string {
 	return []string{"--tmpfs", workspace + "/" + settingsFolder + ":ro,noexec,nosuid,nodev,size=4k,mode=0555"}
 }
 
+// namelessProxy are the arguments of `docker run` that keep the address of the IDE out of the environment
+// of its terminal and of its extensions, for a kit of code-server; none for another. code-server puts
+// VSCODE_PROXY_URI there, where its proxy of ports would be, made in the page from the page's address,
+// with the key of the course's IDE in it (DECISIONS.md, entry 46); with this value it is on the same
+// origin and has no key. The kits of the binary have that proxy off; in a kit that has it on, the address
+// leads nowhere.
+func namelessProxy(kit kits.Kit) []string {
+	if kit.Container.CodeServer == nil {
+		return nil
+	}
+	return []string{"--env", "VSCODE_PROXY_URI=/proxy/{{port}}/"}
+}
+
 // makeSettingsFolder makes the folder the cover is mounted on in the course's workspace, for a kit of
 // code-server: one Docker makes there is root's. A link or a file of that name is moved beside it, not
 // removed: on a link Docker mounts the cover where it leads, and the link could be put away in the

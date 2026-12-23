@@ -9,6 +9,7 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/container"
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/token"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/internal/workspace"
 	"github.com/RyazanovAlexander/gradus/kits"
@@ -38,7 +39,7 @@ type Shower interface {
 const showTimeout = 30 * time.Second
 
 // routeShow adds the paths of a course's workspace the environment shows, and their show.
-func routeShow(mux *http.ServeMux, tu *tutor.Tutor, ide IDE, env Environment, lang func() string) {
+func routeShow(mux *http.ServeMux, tu *tutor.Tutor, ide IDE, env Environment, key token.Token, lang func() string) {
 	mux.HandleFunc("GET /api/courses/{id}/paths", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 		if !tu.Store().Has(id) {
@@ -64,7 +65,7 @@ func routeShow(mux *http.ServeMux, tu *tutor.Tutor, ide IDE, env Environment, la
 		writeJSON(w, http.StatusOK, map[string][]string{"paths": paths})
 	})
 	mux.HandleFunc("POST /api/courses/{id}/show", func(w http.ResponseWriter, r *http.Request) {
-		showPath(w, r, tu, ide, env, lang())
+		showPath(w, r, tu, ide, env, key, lang())
 	})
 }
 
@@ -86,7 +87,7 @@ func shownKit(tu *tutor.Tutor, ide IDE, id string) (kits.Kit, error) {
 // /api/courses/{id}/ide gives it, while the environment does not run — the page asks again once it
 // runs —; 504 when no window of it took the path; 503 once gradus stops. The body is JSON, so a page
 // of another site cannot send it without a preflight.
-func showPath(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, env Environment, lang string) {
+func showPath(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, env Environment, key token.Token, lang string) {
 	var in struct {
 		Path string `json:"path"`
 	}
@@ -126,7 +127,7 @@ func showPath(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, 
 	case errors.Is(err, container.ErrNotRunning):
 		named, _ := tu.Kit(id)
 		waitForDocker(w)
-		writeJSON(w, http.StatusConflict, ideOf(r.Context(), ide, env, r.Host, id, named, lang))
+		writeJSON(w, http.StatusConflict, ideOf(r.Context(), ide, env, ideAddress(id, r.Host, key), id, named, lang))
 	case errors.Is(err, container.ErrNotFile):
 		writeError(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, container.ErrNoWindow), errors.Is(err, context.DeadlineExceeded):

@@ -997,7 +997,8 @@ async function hostile({ gradus, id }) {
         'a WebSocket on gradus’s origin': () => socket(`${gradus.replace('http', 'ws')}/ide/${id}/`),
         'a WebSocket of another course’s IDE': () => {
             const { port } = new URL(gradus);
-            return socket(`ws://2026-01-01-000000-aaaa.localhost:${port}/ide/2026-01-01-000000-aaaa/`);
+            const key = window.location.pathname.split('/')[3];
+            return socket(`ws://2026-01-01-000000-aaaa.localhost:${port}/ide/2026-01-01-000000-aaaa/${key}/`);
         },
         'the document of the lesson': () => window.parent.document.title,
         'take the tab': () => {

@@ -214,7 +214,7 @@ func TestTheAddressWithTheTokenLetsTheBrowserIn(t *testing.T) {
 		if strings.Contains(body, secret) || response.Header.Get("Cache-Control") != "no-store" || response.Header.Get("Referrer-Policy") != "no-referrer" {
 			t.Errorf("GET %s keeps the token: %v\n%s", path, response.Header, body)
 		}
-		if got := response.Header.Get("Content-Security-Policy"); got != gatePolicy {
+		if got := response.Header.Get("Content-Security-Policy"); got != gatePolicy+gateFramers {
 			t.Errorf("GET %s has the policy %q", path, got)
 		}
 	}
@@ -286,7 +286,7 @@ func TestTheGateHasTheColoursOfTheInterface(t *testing.T) {
 		t.Fatal("theme.css has no light theme")
 	}
 	for chosen, css := range map[string]string{"dark": dark, "light": light} {
-		ground, text, quiet := strangerColours(chosen)
+		ground, text, quiet := gateColours(chosen)
 		for name, colour := range map[string]string{"--page": ground, "--text": text, "--text-secondary": quiet} {
 			if !strings.Contains(css, name+": "+colour+";") {
 				t.Errorf("in the %s theme %s is not %s", chosen, name, colour)

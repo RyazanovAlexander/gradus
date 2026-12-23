@@ -78,8 +78,8 @@ func Listen(port int) (net.Listener, error) {
 // the learner's settings, at /api/settings; the pages the tutor wrote for its lessons, each at
 // /pages/{id}/{seq} with a policy of its own that sandboxes it; and gradus mcp's request to run a
 // command of the model in a course's container, at /api/courses/{id}/run; 404 at any other path. The
-// IDE of each course, code-server in its container, is at /ide/{id}/ of an origin of its own
-// (bridge). All but the IDE is given only to who brings the token, key (gate).
+// IDE of each course, code-server in its container, is at /ide/{id}/{key}/ of an origin of its
+// own, with a key of its own (bridge). All the rest is given only to who brings the token, key (gate).
 func Handler(tu *tutor.Tutor, env Environment, ide IDE, set Settings, key token.Token) http.Handler {
 	return handler(web.Dist(), tu, env, ide, set, key)
 }
@@ -118,20 +118,20 @@ func handler(files fs.FS, tu *tutor.Tutor, env Environment, ide IDE, set Setting
 		}
 		serveFile(w, r, files, "assets/"+name, contentType)
 	})
-	routeCourses(mux, page, tu, ide, env, set.Language)
+	routeCourses(mux, page, tu, ide, env, key, set.Language)
 	registry := tu.Registry()
 	routeEnvironment(mux, env, registry.Now, set.Language)
 	routeKits(mux, page, registry.Now, set.Language)
 	routeConfirmation(mux, registry, env, ide, set.Language)
 	routeKitDeletion(mux, tu, env)
 	routeSettings(mux, page, set, ide)
-	routeIDE(mux, tu, ide, env, set.Language)
+	routeIDE(mux, tu, ide, env, key, set.Language)
 	routeRun(mux, tu)
-	routeShow(mux, tu, ide, env, set.Language)
+	routeShow(mux, tu, ide, env, key, set.Language)
 	routePages(mux, tu, key)
 	protection := http.NewCrossOriginProtection()
 	pages := withHeaders(loopbackHost(protection.Handler(gate(key, set, mux))))
-	bridged := protection.Handler(bridge(tu, ide))
+	bridged := protection.Handler(bridge(tu, ide, set, key))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if _, ofIDE := ideCourse(r.Host); ofIDE {
 			bridged.ServeHTTP(w, r)

@@ -61,7 +61,7 @@ func TestTheIDEReadsNoSettingsOfAFolder(t *testing.T) {
 	}
 	ofIDE := map[string]string{"Host": g.ideHost(id)}
 	for path, want := range map[string]int{"/workspace/own": http.StatusOK, "/workspace/.vscode/settings.json": http.StatusNotFound} {
-		if got := g.request(t, http.MethodGet, "/ide/"+id+"/vscode-remote-resource?path="+path, "", ofIDE).StatusCode; got != want {
+		if got := g.request(t, http.MethodGet, g.idePath(id)+"vscode-remote-resource?path="+path, "", ofIDE).StatusCode; got != want {
 			t.Errorf("code-server gives %s with %d, want %d", path, got, want)
 		}
 	}

@@ -127,7 +127,7 @@ func TestAShowIsCheckedAndRefused(t *testing.T) {
 	ide.showErr = fmt.Errorf("show: %w", container.ErrNotRunning)
 	var state ideState
 	answer(t, postTo(t, handler, path, `{"path":"lesson/main.go"}`, nil), http.StatusConflict, &state)
-	if state.State.State != container.Starting || state.Address != ideAddress(id, testHost) {
+	if state.State.State != container.Starting || state.Address != ideAddress(id, testHost, testToken) {
 		t.Errorf("a show while the IDE starts answers %+v", state)
 	}
 	for _, c := range []struct {

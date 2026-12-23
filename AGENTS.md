@@ -149,8 +149,8 @@ from Docker's, and a TUN device, only where the kit's `kit.yaml` names it
 does, or by a command of the model, stopped once no page of the course is
 open and no command runs, when a goal names another kit, at the next start or command once another
 version of its kit is confirmed, when the course or its kit
-is deleted and when gradus stops —, the bridge of `/ide/{id}/`, on an
-origin of the course's own, `{id}.localhost` on gradus's port, where nothing
+is deleted and when gradus stops —, the bridge of `/ide/{id}/{key}/`, by a key gradus's own pages
+alone are given (entry 46), on an origin of the course's own, `{id}.localhost` on gradus's port, where nothing
 else is (entry 45), to the kit's web interface in it by the kit's relay,
 the model's commands in it,
 their limit held as the image allows, and, for a kit of code-server, the

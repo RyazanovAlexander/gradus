@@ -38,7 +38,7 @@ func gate(key token.Token, set Settings, next http.Handler) http.Handler {
 		case fromAnotherSite(r):
 			again(w, http.StatusUnauthorized, pathOf(r.URL))
 		default:
-			writeGate(w, http.StatusUnauthorized, "", stranger(set.Language(), set.Theme()))
+			writeGate(w, http.StatusUnauthorized, gateFramers, "", said(set.Language(), set.Theme(), strangerTitle, strangerWhat, strangerHosts))
 		}
 	})
 }
@@ -76,18 +76,21 @@ func fromAnotherSite(r *http.Request) bool {
 // counts it as the request of the page that led here, and after a link of another site — a chat, the
 // terminal of an editor in the browser — it holds the cookie back.
 func again(w http.ResponseWriter, status int, address string) {
-	writeGate(w, status, `<meta http-equiv="refresh" content="0;url=`+html.EscapeString(address)+`">`, "")
+	writeGate(w, status, gateFramers, `<meta http-equiv="refresh" content="0;url=`+html.EscapeString(address)+`">`, "")
 }
 
-// gatePolicy is the policy of the pages of the gate, which load nothing.
-const gatePolicy = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+// gatePolicy is the policy of the pages of the gate, which load nothing; who may frame one is added to it.
+const gatePolicy = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; "
 
-// writeGate writes a page of the gate's own. It is kept nowhere, and its address, which may hold the
+// gateFramers lets gradus's pages alone frame a page of the gate.
+const gateFramers = "frame-ancestors 'self'"
+
+// writeGate writes a page of the gate's own, which those framers names may frame. It is kept nowhere, and its address, which may hold the
 // token, is told to no page after it.
-func writeGate(w http.ResponseWriter, status int, head, body string) {
+func writeGate(w http.ResponseWriter, status int, framers, head, body string) {
 	header := w.Header()
 	header.Set("Content-Type", "text/html; charset=utf-8")
-	header.Set("Content-Security-Policy", gatePolicy)
+	header.Set("Content-Security-Policy", gatePolicy+framers)
 	header.Set("Cache-Control", "no-store")
 	header.Set("Referrer-Policy", "no-referrer")
 	w.WriteHeader(status)
@@ -110,27 +113,29 @@ var (
 	}
 )
 
-// strangerColours are the page's ground, its text and its quieter text in a theme, those of
+// gateColours are the page's ground, its text and its quieter text in a theme, those of
 // web/src/theme.css, which the page may not load.
-func strangerColours(chosen string) (ground, text, quiet string) {
+func gateColours(chosen string) (ground, text, quiet string) {
 	if chosen == theme.Light {
 		return "#f7f8fa", "#1c2024", "#5c6570"
 	}
 	return "#0f1114", "#eceef1", "#a3abb6"
 }
 
-// stranger is what the page a browser with no token gets says, in the language and the theme.
-func stranger(lang, chosen string) string {
-	ground, text, quiet := strangerColours(chosen)
-	return `<style>
+// said is the body of a page of the gate, in the language and the theme: its title and its paragraphs.
+func said(lang, chosen string, title language.Words, paragraphs ...language.Words) string {
+	ground, text, quiet := gateColours(chosen)
+	body := `<style>
 html { background: ` + ground + `; color: ` + text + `; font: 16px/1.5 Inter, system-ui, sans-serif; }
 main { max-width: 34rem; margin: 20vh auto 0; padding: 0 1.5rem; }
 h1 { font-size: 1.5rem; font-weight: 600; }
 p + p { color: ` + quiet + `; }
 </style>
 <main lang="` + lang + `">
-<h1>` + strangerTitle.In(lang) + `</h1>
-<p>` + strangerWhat.In(lang) + `</p>
-<p>` + strangerHosts.In(lang) + `</p>
-</main>`
+<h1>` + title.In(lang) + `</h1>
+`
+	for _, paragraph := range paragraphs {
+		body += "<p>" + paragraph.In(lang) + "</p>\n"
+	}
+	return body + "</main>"
 }

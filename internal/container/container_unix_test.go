@@ -351,6 +351,8 @@ func TestAContainerIsStartedAsTheDecisionSays(t *testing.T) {
 		"--tmpfs", "/run/ide:rw,nosuid,nodev,size=256m,uid=1000,gid=1000,mode=0700",
 		"--mount", `type=bind,"source=` + strings.ReplaceAll(folder, `"`, `""`) + `",target=/workspace`,
 		"--tmpfs", "/workspace/.vscode:ro,noexec,nosuid,nodev,size=4k,mode=0555",
+		// The key of the course's IDE stays out of its terminal.
+		"--env", "VSCODE_PROXY_URI=/proxy/{{port}}/",
 		"--mount", "type=volume,source=gradus-cache-1000-beads,target=/cache",
 		testTag,
 	}

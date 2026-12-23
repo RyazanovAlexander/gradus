@@ -181,3 +181,20 @@ func TestAKeyIsOfOneThing(t *testing.T) {
 		seen[made] = true
 	}
 }
+
+func TestAKeyOpensItsOwnThing(t *testing.T) {
+	a, b := Token{secret: random()}, Token{secret: random()}
+	if !a.Opens("ide:x", a.Key("ide:x")) {
+		t.Error("a key does not open what it is of")
+	}
+	for _, given := range []string{"", a.Key("ide:y"), b.Key("ide:x"), a.Secret(), a.Key("ide:x")[1:]} {
+		if a.Opens("ide:x", given) {
+			t.Errorf("%q opens it too", given)
+		}
+	}
+	// A key made of no secret is one anybody can make.
+	var none Token
+	if none.Opens("ide:x", none.Key("ide:x")) {
+		t.Error("the zero token opens")
+	}
+}

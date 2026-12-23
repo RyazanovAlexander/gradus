@@ -156,11 +156,15 @@ export type LessonAct = (id: string, lesson: number, step?: number) => Promise<E
 const blank = (text: string, amends: string[]) =>
     text.trim() === '' || amends.some((amend) => text.trim() === amend.trim());
 
+/** Whether the learner has written in a field of the page what is not sent yet. */
+const holdsText = () => [...document.querySelectorAll('textarea')].some((field) => field.value.trim() !== '');
+
 /**
  * The course with the id, and what happens in it: read, then watched by its stream once it is
  * there; `lost` once the stream is broken for good. Once the stream says that the course is deleted
  * (DECISIONS.md, entry 37), or is broken for good and the course is found gone, `leave` takes the
- * screen to the list of the courses.
+ * screen to the list of the courses; broken for good for want of gradus's token, to its own address anew,
+ * unless a text not sent would be lost.
  */
 export function useCourse(id: string, read: Read, watch: Watch, leave: Open) {
     const [state, setState] = useState<CourseState>({ kind: 'loading' });
@@ -192,10 +196,14 @@ export function useCourse(id: string, read: Read, watch: Watch, leave: Open) {
             if (event.kind === 'closed') {
                 setLost(true);
                 // Broken for good, as for a course that is not there: one deleted while the stream was
-                // away, its event missed, leaves too.
+                // away, its event missed, leaves too. Where gradus takes the browser's token no more
+                // (entry 46), it answers the page's own address with a page that says what to open; a text not
+                // sent yet would go with the page, which stays then, and says that the connection is lost.
                 read(id).catch((error: unknown) => {
                     if (error instanceof CourseNotFound) {
                         leave(coursesPath);
+                    } else if (error instanceof ServerError && error.status === 401 && !holdsText()) {
+                        leave(window.location.pathname + window.location.search);
                     }
                 });
             }

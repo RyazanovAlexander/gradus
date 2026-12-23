@@ -1,7 +1,6 @@
 package server
 
 import (
-	"crypto/hmac"
 	"errors"
 	"html"
 	"net/http"
@@ -91,13 +90,18 @@ const pageKeyParam = "key"
 
 // lessonPageKey is the key of the page of a lesson at the path of the request.
 func lessonPageKey(key token.Token, r *http.Request) string {
-	return key.Key("page:" + r.URL.Path)
+	return key.Key(lessonPageName(r))
+}
+
+// lessonPageName names the page of a lesson at the path of the request for its key.
+func lessonPageName(r *http.Request) string {
+	return "page:" + r.URL.Path
 }
 
 // opensLessonPage says whether the address is of a page of a lesson and holds that page's key.
 func opensLessonPage(key token.Token, r *http.Request) bool {
 	return strings.HasPrefix(r.URL.Path, "/pages/") &&
-		hmac.Equal([]byte(r.URL.Query().Get(pageKeyParam)), []byte(lessonPageKey(key, r)))
+		key.Opens(lessonPageName(r), r.URL.Query().Get(pageKeyParam))
 }
 
 // framed is gradus's frame of the page the call numbered seq made, for a tab of its own: the page

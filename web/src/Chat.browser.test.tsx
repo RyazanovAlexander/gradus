@@ -1543,4 +1543,36 @@ describe('Chat and a deletion it did not hear of', () => {
         await s.give({ kind: 'closed' });
         await vi.waitFor(() => expect(leave).toHaveBeenCalledWith('/courses'));
     });
+
+    // The course is read once, and then refused for want of gradus's token.
+    const refused = async () => {
+        const s = stream();
+        const leave = vi.fn();
+        const read = vi
+            .fn(async (): Promise<Course> => {
+                throw new ServerError(401, 'gradus answers whoever has its token');
+            })
+            .mockResolvedValueOnce(course);
+        renderChat({ watch: s.watch, leave, read });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...answered);
+        return { s, leave, read };
+    };
+
+    it('loads its page anew, once, when gradus takes its token no more, and the page says what to open', async () => {
+        const { s, leave } = await refused();
+        await s.give({ kind: 'closed' });
+        await vi.waitFor(() => expect(leave).toHaveBeenCalledWith(window.location.pathname + window.location.search));
+        expect(leave).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays with a text not sent, which would go with the page, and says that the connection is lost', async () => {
+        const { s, leave, read } = await refused();
+        await userEvent.fill(field(), 'Длинный ответ');
+        await s.give({ kind: 'closed' });
+        await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+        await screen.findByText(/Обновите страницу/);
+        expect(leave).not.toHaveBeenCalled();
+        expect(field().value).toBe('Длинный ответ');
+    });
 });

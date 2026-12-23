@@ -332,7 +332,8 @@ The agent loop is the only place where the model runs.
   runs in a container of the course, which holds it and the subject's
   toolchain and nothing of gradus or of an engine, with no network, as the
   learner's uid, with `workspace/` and gradus's cache mounted and nothing of
-  the learner's home. gradus serves it under `/ide/{id}/` of an origin of
+  the learner's home. gradus serves it under `/ide/{id}/{key}/`, by
+  a key of the course's own that only gradus's pages are given (entry 46), of an origin of
   the course's own, `http://<id>.localhost` on its one port, where nothing
   else is, through `docker exec` to code-server's socket in the container,
   and checks `Host` and, on an upgrade to a WebSocket, `Origin`: to

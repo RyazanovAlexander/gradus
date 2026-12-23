@@ -795,7 +795,7 @@ func memoryLimit(total int64) int64 {
 // else, is added (entry 44): namespaces, aslr and perf, the profile of seccomp of gradus's at the
 // path profile in place of Docker's default, with the rules of each; tun, the device /dev/net/tun. The
 // start is the image's own. Nothing of gradus's environment is passed: docker run gives the
-// container the image's, and no -e.
+// container the image's, and one variable beside, of a word of gradus's own (namelessProxy).
 func (m *Manager) runArgs(name, id string, kit kits.Kit, tag, workspacePath string, memory int64, profile string) []string {
 	uid, gid := strconv.Itoa(m.uid), strconv.Itoa(m.gid)
 	theirs := ",uid=" + uid + ",gid=" + gid + ",mode=0700"
@@ -825,6 +825,7 @@ func (m *Manager) runArgs(name, id string, kit kits.Kit, tag, workspacePath stri
 	}
 	args = append(args, "--mount", mount("bind", workspacePath, workspace))
 	args = append(args, coverSettings(kit)...)
+	args = append(args, namelessProxy(kit)...)
 	if kit.Container.Cache != "" {
 		volume := image.CacheVolume(m.uid, kit)
 		if isExample(id) {

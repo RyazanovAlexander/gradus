@@ -238,6 +238,11 @@ func (g *gradus) ideHost(id string) string {
 	return id + ".localhost" + g.addr[strings.LastIndex(g.addr, ":"):]
 }
 
+// idePath is the path of the course's IDE on that origin, with its key.
+func (g *gradus) idePath(id string) string {
+	return "/ide/" + id + "/" + g.token.Key("ide:"+id) + "/"
+}
+
 // upgrade asks gradus for a WebSocket of code-server, at the host of the course's IDE unless the
 // headers name another, with the headers, and gives the status.
 func (g *gradus) upgrade(t *testing.T, id string, header map[string]string) int {
@@ -254,7 +259,7 @@ func (g *gradus) upgrade(t *testing.T, id string, header map[string]string) int 
 	// The key of the handshake, base64 of 16 bytes, made here: written out, gitleaks takes it for a
 	// key of an API.
 	key := base64.StdEncoding.EncodeToString([]byte("the sample nonce"))
-	request := "GET /ide/" + id + "/?reconnectionToken=" + strconv.FormatInt(time.Now().UnixNano(), 10) +
+	request := "GET " + g.idePath(id) + "?reconnectionToken=" + strconv.FormatInt(time.Now().UnixNano(), 10) +
 		"&reconnection=false&skipWebSocketFrames=false HTTP/1.1\r\nHost: " + host +
 		"\r\nConnection: Upgrade\r\nUpgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: " + key + "\r\n"
 	for _, name := range []string{"Origin", "Authorization"} {
@@ -330,7 +335,7 @@ func TestTheContainerOfACourseThroughGradus(t *testing.T) {
 		t.Errorf("before a start the IDE is %v", state)
 	}
 	ofIDE := map[string]string{"Host": g.ideHost(id)}
-	if got := g.request(t, http.MethodGet, "/ide/"+id+"/", "", ofIDE).StatusCode; got != http.StatusServiceUnavailable || exists(t, name) {
+	if got := g.request(t, http.MethodGet, g.idePath(id), "", ofIDE).StatusCode; got != http.StatusServiceUnavailable || exists(t, name) {
 		t.Errorf("the bridge before a start is %d, and a container is there: %v", got, exists(t, name))
 	}
 
@@ -339,12 +344,12 @@ func TestTheContainerOfACourseThroughGradus(t *testing.T) {
 		t.Fatalf("the start is %d, want 202", got)
 	}
 	running := g.until(t, id, container.Running, 2*time.Minute)
-	if running["address"] != "http://"+g.ideHost(id)+"/ide/"+id+"/" {
+	if running["address"] != "http://"+g.ideHost(id)+g.idePath(id) {
 		t.Errorf("the running IDE is %v, want its address", running)
 	}
 
 	// The workbench of code-server through the bridge, with its own headers, not gradus's.
-	workbench := g.request(t, http.MethodGet, "/ide/"+id+"/?folder=/workspace", "", ofIDE)
+	workbench := g.request(t, http.MethodGet, g.idePath(id)+"?folder=/workspace", "", ofIDE)
 	body, _ := io.ReadAll(workbench.Body)
 	if workbench.StatusCode != http.StatusOK || !strings.Contains(string(body), "workbench") {
 		t.Errorf("the workbench is %d:\n%.300s", workbench.StatusCode, body)
@@ -356,12 +361,20 @@ func TestTheContainerOfACourseThroughGradus(t *testing.T) {
 		t.Errorf("the workbench's policies are %q", policies)
 	}
 	// It is on the origin of the IDE alone.
-	if got := g.request(t, http.MethodGet, "/ide/"+id+"/", "", nil).StatusCode; got != http.StatusNotFound {
+	if got := g.request(t, http.MethodGet, g.idePath(id), "", nil).StatusCode; got != http.StatusNotFound {
 		t.Errorf("the bridge on gradus's own origin is %d, want 404", got)
 	}
 
+	// The key of the IDE, which its terminal has not in its environment.
+	if got := g.request(t, http.MethodGet, "/ide/"+id+"/", "", ofIDE).StatusCode; got != http.StatusForbidden {
+		t.Errorf("the IDE without its key is %d, want 403", got)
+	}
+	if !strings.Contains(string(body), "\"proxyEndpointTemplate\":\"/proxy/{{port}}/\"") && !strings.Contains(string(body), "&quot;proxyEndpointTemplate&quot;:&quot;/proxy/{{port}}/&quot;") {
+		t.Error("the workbench makes the address of its proxy of ports of its own, with the key in it")
+	}
+
 	// Host and Origin.
-	if got := g.request(t, http.MethodGet, "/ide/"+id+"/", "", map[string]string{"Host": "evil.example:" + strings.Split(g.addr, ":")[1]}).StatusCode; got != http.StatusMisdirectedRequest {
+	if got := g.request(t, http.MethodGet, g.idePath(id), "", map[string]string{"Host": "evil.example:" + strings.Split(g.addr, ":")[1]}).StatusCode; got != http.StatusMisdirectedRequest {
 		t.Errorf("the bridge at a foreign Host is %d, want 421", got)
 	}
 	if got := g.upgrade(t, id, map[string]string{"Origin": "http://" + g.ideHost(id)}); got != http.StatusSwitchingProtocols {
@@ -387,7 +400,7 @@ func TestTheContainerOfACourseThroughGradus(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(workspace, "x.html"), []byte("<script>alert(1)</script>"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	file := g.request(t, http.MethodGet, "/ide/"+id+"/vscode-remote-resource?path=/workspace/x.html", "", ofIDE)
+	file := g.request(t, http.MethodGet, g.idePath(id)+"vscode-remote-resource?path=/workspace/x.html", "", ofIDE)
 	if policy := file.Header.Get("Content-Security-Policy"); file.StatusCode != http.StatusOK || !strings.Contains(policy, "sandbox") ||
 		file.Header.Get("X-Content-Type-Options") != "nosniff" {
 		t.Errorf("a file of workspace/ is %d with %q and %q", file.StatusCode, policy, file.Header.Get("X-Content-Type-Options"))
@@ -468,7 +481,7 @@ func TestTheContainerOfACourseThroughGradus(t *testing.T) {
 	// A container that ends by itself has crashed, with its code and its log; it is started again.
 	dockerOut(t, "kill", name)
 	crashed := g.until(t, id, container.Crashed, 30*time.Second)
-	if crashed["exitCode"] != float64(137) || crashed["address"] != "http://"+g.ideHost(id)+"/ide/"+id+"/" || crashed["output"] == nil {
+	if crashed["exitCode"] != float64(137) || crashed["address"] != "http://"+g.ideHost(id)+g.idePath(id) || crashed["output"] == nil {
 		t.Errorf("the crash is %v", crashed)
 	}
 	if got := g.request(t, http.MethodPost, "/api/courses/"+id+"/ide", "{}", nil).StatusCode; got != http.StatusAccepted {

@@ -194,3 +194,9 @@ func (t Token) Key(of string) string {
 	_, _ = mac.Write([]byte(of))
 	return hex.EncodeToString(mac.Sum(nil))
 }
+
+// Opens says whether given is the key of what of names. The zero Token has no key, and the time it
+// takes says nothing of where the two differ.
+func (t Token) Opens(of, given string) bool {
+	return t.secret != "" && subtle.ConstantTimeCompare([]byte(given), []byte(t.Key(of))) == 1
+}

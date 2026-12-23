@@ -17,6 +17,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
+	"github.com/RyazanovAlexander/gradus/internal/token"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
@@ -30,7 +31,7 @@ const maxBody = 8 * max(course.MaxRequest, course.MaxMessage)
 // of a kit the tutor shows and to confirm it, to give the tutor a failure of a kit, to ask for the next lesson and to watch what happens in it, the state of its IDE among it, its step named in the language of the interface, lang; the page of the
 // list of courses at /courses; and, by routeCourse, the course's route, the files of its open
 // lesson and its three pages.
-func routeCourses(mux *http.ServeMux, page page, tu *tutor.Tutor, ide IDE, env Environment, lang func() string) {
+func routeCourses(mux *http.ServeMux, page page, tu *tutor.Tutor, ide IDE, env Environment, key token.Token, lang func() string) {
 	mux.HandleFunc("GET /api/courses", func(w http.ResponseWriter, r *http.Request) {
 		got, err := tu.Store().List()
 		if err != nil {
@@ -84,7 +85,7 @@ func routeCourses(mux *http.ServeMux, page page, tu *tutor.Tutor, ide IDE, env E
 		actOnLesson(w, r, tu.Skip)
 	})
 	mux.HandleFunc("GET /api/courses/{id}/events", func(w http.ResponseWriter, r *http.Request) {
-		streamEvents(w, r, tu, ide, env, lang)
+		streamEvents(w, r, tu, ide, env, key, lang)
 	})
 	mux.HandleFunc("DELETE /api/courses/{id}", func(w http.ResponseWriter, r *http.Request) {
 		deleteCourse(w, r, tu, ide)

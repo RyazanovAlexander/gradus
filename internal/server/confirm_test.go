@@ -325,7 +325,7 @@ func TestTheIDEOfAKitChangedUnderItGoesOn(t *testing.T) {
 func TestAConfirmationReachesThePageOfTheCourse(t *testing.T) {
 	o := withOwnKit(t)
 	id := o.course()
-	states, stop := watchIDE(t.Context(), testHost, o.ide, o.env, id, func() kits.Named {
+	states, stop := watchIDE(t.Context(), "http://x", o.ide, o.env, id, func() kits.Named {
 		named, err := o.tu.Kit(id)
 		if err != nil {
 			t.Error(err)
@@ -363,7 +363,7 @@ func TestTheBuildOfAKitPutBackByHandReachesThePageOfTheCourse(t *testing.T) {
 		t.Fatal(err)
 	}
 	o.change()
-	states, stop := watchIDE(t.Context(), testHost, o.ide, o.env, id, func() kits.Named {
+	states, stop := watchIDE(t.Context(), "http://x", o.ide, o.env, id, func() kits.Named {
 		named, err := o.tu.Kit(id)
 		if err != nil {
 			t.Error(err)

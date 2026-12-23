@@ -25,6 +25,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/language"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
+	"github.com/RyazanovAlexander/gradus/internal/settings"
 	"github.com/RyazanovAlexander/gradus/kits"
 )
 
@@ -244,10 +245,9 @@ func withCourse(t *testing.T, ide *fakeIDE) (http.Handler, *course.Store, string
 // testHost is the host the tests ask gradus's own pages at.
 const testHost = "127.0.0.1:8158"
 
-// ideAddress is where the IDE of the course is framed from by a page of gradus at host.
-func ideAddress(id, host string) string {
-	_, port, _ := net.SplitHostPort(host)
-	return "http://" + id + ".localhost:" + port + "/ide/" + id + "/"
+// bridged is the path of the IDE of the course with the id, with the key of the tests' gradus in it.
+func bridged(id string) string {
+	return "/ide/" + id + "/" + testToken.Key("ide:"+id) + "/"
 }
 
 func ideStateOf(t *testing.T, data string) ideState {
@@ -279,7 +279,7 @@ func TestTheStateOfTheIDEIsTheImagesUntilAContainerStarts(t *testing.T) {
 	for _, state := range []string{container.Starting, container.Running, container.Crashed} {
 		ide.set(id, image.State{State: state, Image: testImage}, 0)
 		answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses/"+id+"/ide"), http.StatusOK, &got)
-		if got.State.State != state || got.Address != ideAddress(id, testHost) {
+		if got.State.State != state || got.Address != ideAddress(id, testHost, testToken) {
 			t.Errorf("a container %s is %+v, want its address", state, got)
 		}
 	}
@@ -294,8 +294,8 @@ func TestTheStateOfTheIDEIsTheImagesUntilAContainerStarts(t *testing.T) {
 
 	// The port of the address is that the page was asked for at, whichever gradus's name.
 	for host, address := range map[string]string{
-		"localhost:9000": "http://" + id + ".localhost:9000/ide/" + id + "/",
-		"localhost":      "http://" + id + ".localhost/ide/" + id + "/",
+		"localhost:9000": "http://" + id + ".localhost:9000" + bridged(id),
+		"localhost":      "http://" + id + ".localhost" + bridged(id),
 	} {
 		answer(t, getFrom(t, handler, http.MethodGet, host, "/api/courses/"+id+"/ide"), http.StatusOK, &got)
 		if got.Address != address {
@@ -336,7 +336,7 @@ func TestTheStepOfTheIDEIsNamedInTheLanguageOfTheInterface(t *testing.T) {
 		if got.Step == nil || got.Step.Name != c.name {
 			t.Errorf("in %s the start is %+v, want the step %q", c.set.Language(), got, c.name)
 		}
-		states, stop := watchIDE(context.Background(), testHost, ide, testEnv(), created.ID, func() kits.Named { return kits.Named{ID: kit.ID, Standing: kits.Ready, Kit: kit} }, c.set.Language)
+		states, stop := watchIDE(context.Background(), "http://x", ide, testEnv(), created.ID, func() kits.Named { return kits.Named{ID: kit.ID, Standing: kits.Ready, Kit: kit} }, c.set.Language)
 		if state := <-states; state.Step == nil || state.Step.Name != c.name {
 			t.Errorf("in %s the stream gives %+v, want the step %q", c.set.Language(), state, c.name)
 		}
@@ -355,7 +355,7 @@ func TestTheIDEIsStartedByTheLessonsPage(t *testing.T) {
 
 	var got ideState
 	answer(t, postTo(t, handler, path, `{}`, nil), http.StatusAccepted, &got)
-	if got.State.State != container.Starting || got.Address != ideAddress(id, testHost) {
+	if got.State.State != container.Starting || got.Address != ideAddress(id, testHost, testToken) {
 		t.Errorf("a start gave %+v, want starting with the address", got)
 	}
 	if want := id + " " + course.WorkspacePath(store.Folder(id)); len(ide.started) != 1 || ide.started[0] != want {
@@ -438,7 +438,7 @@ func TestTheStreamOfACourseHoldsItsIDEAndGivesItsState(t *testing.T) {
 	// The same state again is not sent; a new one is.
 	ide.set(id, image.State{State: image.Built, Image: testImage}, 3)
 	ide.set(id, image.State{State: container.Running, Image: testImage}, 1)
-	if got := nextIDE(t, s); got.State.State != container.Running || got.Address != ideAddress(id, addr) {
+	if got := nextIDE(t, s); got.State.State != container.Running || got.Address != ideAddress(id, addr, testToken) {
 		t.Errorf("the next state is %+v, want the container running", got)
 	}
 
@@ -554,6 +554,7 @@ func codeServer(t *testing.T) (http.RoundTripper, *httptest.Server) {
 			return
 		}
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; sandbox")
+		w.Header().Set("Referrer-Policy", "unsafe-url")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Content-Type", "text/html")
 		_ = json.NewEncoder(w).Encode(map[string]string{
@@ -575,7 +576,7 @@ func TestTheBridgePassesCodeServerAsItIs(t *testing.T) {
 	handler, _, id := withCourse(t, ide)
 
 	host := id + ".localhost:8158"
-	response := getFrom(t, handler, http.MethodGet, host, "/ide/"+id+"/vscode-remote-resource?path=/workspace/x.html")
+	response := getFrom(t, handler, http.MethodGet, host, bridged(id)+"vscode-remote-resource?path=/workspace/x.html")
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("the bridge is %d", response.StatusCode)
 	}
@@ -591,6 +592,11 @@ func TestTheBridgePassesCodeServerAsItIs(t *testing.T) {
 	}
 	if got := response.Header.Values("Content-Security-Policy"); !slices.Equal(got, policies) {
 		t.Errorf("Content-Security-Policy is %q, want %q", got, policies)
+	}
+	// The interface's own policy of the Referer first, and after it, which a browser takes, that no other
+	// site is told the address, with the key in it.
+	if got := response.Header.Values("Referrer-Policy"); !slices.Equal(got, []string{"unsafe-url", "same-origin"}) {
+		t.Errorf("Referrer-Policy is %q", got)
 	}
 	if got := response.Header.Values("X-Frame-Options"); len(got) != 0 {
 		t.Errorf("X-Frame-Options is %q, want none: it knows no other origin than the IDE's", got)
@@ -611,7 +617,7 @@ func TestTheBridgePassesCodeServerAsItIs(t *testing.T) {
 	}
 
 	// An escaped path stays escaped.
-	response = getFrom(t, handler, http.MethodGet, host, "/ide/"+id+"/a%2Fb/c")
+	response = getFrom(t, handler, http.MethodGet, host, bridged(id)+"a%2Fb/c")
 	sent = map[string]string{}
 	if err := json.NewDecoder(response.Body).Decode(&sent); err != nil {
 		t.Fatal(err)
@@ -621,9 +627,9 @@ func TestTheBridgePassesCodeServerAsItIs(t *testing.T) {
 	}
 
 	// The course's address with no slash is sent to the one with it, whose relative addresses work.
-	response = getFrom(t, handler, http.MethodGet, host, "/ide/"+id+"?folder=/workspace")
-	if response.StatusCode != http.StatusPermanentRedirect || response.Header.Get("Location") != "/ide/"+id+"/?folder=/workspace" {
-		t.Errorf("/ide/{id} is %d to %q", response.StatusCode, response.Header.Get("Location"))
+	response = getFrom(t, handler, http.MethodGet, host, strings.TrimSuffix(bridged(id), "/")+"?folder=/workspace")
+	if response.StatusCode != http.StatusPermanentRedirect || response.Header.Get("Location") != bridged(id)+"?folder=/workspace" {
+		t.Errorf("/ide/{id}/{key} is %d to %q", response.StatusCode, response.Header.Get("Location"))
 	}
 }
 
@@ -633,12 +639,12 @@ func TestTheBridgeChecksTheHostAndTheSite(t *testing.T) {
 	handler, _, id := withCourse(t, ide)
 
 	for _, host := range []string{"evil.example:8158", "evil.example", "10.0.0.1:8158"} {
-		if got := getFrom(t, handler, http.MethodGet, host, "/ide/"+id+"/").StatusCode; got != http.StatusMisdirectedRequest {
+		if got := getFrom(t, handler, http.MethodGet, host, bridged(id)).StatusCode; got != http.StatusMisdirectedRequest {
 			t.Errorf("the bridge at host %q is %d, want 421", host, got)
 		}
 	}
 	for site, want := range map[string]int{"cross-site": http.StatusForbidden, "same-site": http.StatusForbidden, "same-origin": http.StatusOK} {
-		request := httptest.NewRequest(http.MethodPost, "/ide/"+id+"/mint-key", strings.NewReader("{}"))
+		request := httptest.NewRequest(http.MethodPost, bridged(id)+"mint-key", strings.NewReader("{}"))
 		request.Host = id + ".localhost:8158"
 		request.Header.Set("Sec-Fetch-Site", site)
 		recorder := httptest.NewRecorder()
@@ -665,16 +671,16 @@ func TestTheIDEHasAnOriginOfItsOwn(t *testing.T) {
 		want       int
 	}{
 		// The IDE, by its name in any case, with the dot of the root, on any port and on none.
-		{own + ":8158", "/ide/" + id + "/", http.StatusOK},
-		{own + ":9000", "/ide/" + id + "/", http.StatusOK},
-		{own, "/ide/" + id + "/", http.StatusOK},
-		{strings.ToUpper(own) + ":8158", "/ide/" + id + "/", http.StatusOK},
-		{own + ".:8158", "/ide/" + id + "/", http.StatusOK},
-		{own + ".", "/ide/" + id + "/", http.StatusOK},
+		{own + ":8158", bridged(id), http.StatusOK},
+		{own + ":9000", bridged(id), http.StatusOK},
+		{own, bridged(id), http.StatusOK},
+		{strings.ToUpper(own) + ":8158", bridged(id), http.StatusOK},
+		{own + ".:8158", bridged(id), http.StatusOK},
+		{own + ".", bridged(id), http.StatusOK},
 		// gradus's own names have none.
-		{testHost, "/ide/" + id + "/", http.StatusNotFound},
-		{"localhost:8158", "/ide/" + id + "/", http.StatusNotFound},
-		{"localhost.:8158", "/ide/" + id + "/", http.StatusTemporaryRedirect}, // to localhost, where there is none
+		{testHost, bridged(id), http.StatusNotFound},
+		{"localhost:8158", bridged(id), http.StatusNotFound},
+		{"localhost.:8158", bridged(id), http.StatusTemporaryRedirect}, // to localhost, where there is none
 		{testHost, "/ide/" + id, http.StatusNotFound},
 		// The IDE's has nothing of gradus's.
 		{own + ":8158", "/", http.StatusNotFound},
@@ -685,15 +691,15 @@ func TestTheIDEHasAnOriginOfItsOwn(t *testing.T) {
 		{own + ".:8158", "/api/settings", http.StatusNotFound},
 		{strings.ToUpper(own), "/api/settings", http.StatusNotFound},
 		// Nor another course's, nor a course of no such name.
-		{own + ":8158", "/ide/" + other.ID + "/", http.StatusNotFound},
-		{other.ID + ".localhost:8158", "/ide/" + id + "/", http.StatusNotFound},
-		{"x." + own + ":8158", "/ide/" + id + "/", http.StatusNotFound},
-		{own + ".localhost:8158", "/ide/" + id + "/", http.StatusNotFound},
+		{own + ":8158", bridged(other.ID), http.StatusNotFound},
+		{other.ID + ".localhost:8158", bridged(id), http.StatusNotFound},
+		{"x." + own + ":8158", bridged(id), http.StatusNotFound},
+		{own + ".localhost:8158", bridged(id), http.StatusNotFound},
 		{"127.0.0.1.localhost:8158", "/api/courses", http.StatusNotFound},
-		{".localhost:8158", "/ide//", http.StatusNotFound},
-		{own + "..:8158", "/ide/" + id + "/", http.StatusMisdirectedRequest},
-		{id + ".evil.example:8158", "/ide/" + id + "/", http.StatusMisdirectedRequest},
-		{id + ":8158", "/ide/" + id + "/", http.StatusMisdirectedRequest},
+		{".localhost:8158", "/ide//", http.StatusForbidden},
+		{own + "..:8158", bridged(id), http.StatusMisdirectedRequest},
+		{id + ".evil.example:8158", bridged(id), http.StatusMisdirectedRequest},
+		{id + ":8158", bridged(id), http.StatusMisdirectedRequest},
 	} {
 		if got := getFrom(t, handler, http.MethodGet, c.host, c.path).StatusCode; got != c.want {
 			t.Errorf("GET %s at %s is %d, want %d", c.path, c.host, got, c.want)
@@ -776,34 +782,34 @@ func TestAGETChangesNothing(t *testing.T) {
 func TestTheBridgeOfNoCourseOrOfNoContainerIsRefused(t *testing.T) {
 	ide := testIDE()
 	handler, _, id := withCourse(t, ide)
-	if got := getFrom(t, handler, http.MethodGet, "2026-12-10-120000-zzzz.localhost:8158", "/ide/2026-12-10-120000-zzzz/").StatusCode; got != http.StatusNotFound {
+	if got := getFrom(t, handler, http.MethodGet, "2026-12-10-120000-zzzz.localhost:8158", bridged("2026-12-10-120000-zzzz")).StatusCode; got != http.StatusNotFound {
 		t.Errorf("the bridge of no course is %d, want 404", got)
 	}
 	if got := getFrom(t, handler, http.MethodGet, id+".localhost:8158", "/ide/../api/courses").StatusCode; got != http.StatusNotFound {
 		t.Errorf("the bridge of .. is %d, want 404", got)
 	}
-	if got := getFrom(t, handler, http.MethodGet, id+".localhost:8158", "/ide/"+id+"/").StatusCode; got != http.StatusServiceUnavailable {
+	if got := getFrom(t, handler, http.MethodGet, id+".localhost:8158", bridged(id)).StatusCode; got != http.StatusServiceUnavailable {
 		t.Errorf("the bridge of a course with no container is %d, want 503", got)
 	}
 	// A container whose code-server does not answer.
 	ide.transport = &http.Transport{DialContext: func(context.Context, string, string) (net.Conn, error) {
 		return nil, errors.New("no relay")
 	}}
-	if got := getFrom(t, handler, http.MethodGet, id+".localhost:8158", "/ide/"+id+"/").StatusCode; got != http.StatusBadGateway {
+	if got := getFrom(t, handler, http.MethodGet, id+".localhost:8158", bridged(id)).StatusCode; got != http.StatusBadGateway {
 		t.Errorf("the bridge to a code-server that does not answer is %d, want 502", got)
 	}
 }
 
-// upgrade asks gradus at addr for a WebSocket of the course's IDE, at the host of its origin, with the
-// Origin given, none if empty, and gives the connection and the answer.
-func upgrade(t *testing.T, addr, id, origin string) (net.Conn, *bufio.Reader, *http.Response) {
+// upgrade asks gradus at addr for a WebSocket at the path, at the host of the origin of the course's IDE,
+// with the Origin given, none if empty, and gives the connection and the answer.
+func upgrade(t *testing.T, addr, id, path, origin string) (net.Conn, *bufio.Reader, *http.Response) {
 	t.Helper()
 	conn, err := net.Dial("tcp", addr)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = conn.Close() })
-	request := "GET /ide/" + id + "/?reconnectionToken=1 HTTP/1.1\r\nHost: " + ideHost(id, addr) + "\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n"
+	request := "GET " + path + "?reconnectionToken=1 HTTP/1.1\r\nHost: " + ideHost(id, addr) + "\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n"
 	if origin != "" {
 		request += "Origin: " + origin + "\r\n"
 	}
@@ -836,12 +842,12 @@ func TestAWebSocketOfTheIDEComesOnlyFromTheIDEAndOutlivesTheWriteTimeout(t *test
 		"", "null", "http://127.0.0.1:1", "https://" + own, "http://evil.example:" + port,
 		"http://" + addr, "http://localhost:" + port, "http://2026-12-10-120000-zzzz.localhost:" + port, "http://" + created.ID + ".localhost:1",
 	} {
-		if _, _, response := upgrade(t, addr, created.ID, origin); response.StatusCode != http.StatusForbidden {
+		if _, _, response := upgrade(t, addr, created.ID, bridged(created.ID), origin); response.StatusCode != http.StatusForbidden {
 			t.Errorf("a WebSocket with the Origin %q is %d, want 403", origin, response.StatusCode)
 		}
 	}
 
-	conn, reader, response := upgrade(t, addr, created.ID, "http://"+own)
+	conn, reader, response := upgrade(t, addr, created.ID, bridged(created.ID), "http://"+own)
 	if response.StatusCode != http.StatusSwitchingProtocols {
 		t.Fatalf("a WebSocket of the IDE's own page is %d, want 101", response.StatusCode)
 	}
@@ -855,6 +861,142 @@ func TestAWebSocketOfTheIDEComesOnlyFromTheIDEAndOutlivesTheWriteTimeout(t *test
 		}
 		// Past the write timeout of the server, which a connection taken over no longer has.
 		time.Sleep(2 * writeTimeout)
+	}
+}
+
+// Without the key of the course nothing of its IDE opens, whatever a program says of itself: another user
+// of the machine sends what they like in Host and Origin (DECISIONS.md, entry 46). A request with none is
+// told nothing of the course, not even that there is one.
+func TestTheIDEOpensByItsKeyAlone(t *testing.T) {
+	ide := testIDE()
+	ide.transport, _ = codeServer(t)
+	addr, tu, _, _ := liveWith(t, &fake.Provider{}, ide)
+	created, err := tu.Store().Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := tu.Store().Create("Rust")
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, key := created.ID, testToken.Key("ide:"+created.ID)
+	own := "http://" + ideHost(id, addr)
+	for name, given := range map[string]string{
+		"none":                  "",
+		"no segment":            "x",
+		"the start of the key":  key[:63],
+		"the key and more":      key + "0",
+		"the key in upper case": strings.ToUpper(key),
+		"another course's":      testToken.Key("ide:" + other.ID),
+		"another gradus's":      newToken().Key("ide:" + id),
+		"the token":             testToken.Secret(),
+		"the key of the id":     testToken.Key(id),
+	} {
+		for _, path := range []string{"/ide/" + id + "/" + given, "/ide/" + id + "/" + given + "/", "/ide/" + id + "/" + given + "/stable/a.js", "/ide/" + id + "//" + key + "/"} {
+			if _, _, response := upgrade(t, addr, id, path, own); response.StatusCode != http.StatusForbidden {
+				t.Errorf("a WebSocket at %s, with %s, is %d, want 403", path, name, response.StatusCode)
+			}
+			request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+addr+path+"?key="+key, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			request.Host = ideHost(id, addr)
+			// The token opens gradus's own pages, not this origin, where it has no business.
+			testToken.Authorize(request.Header)
+			request.AddCookie(testToken.Cookie())
+			response, err := http.DefaultClient.Do(request)
+			if err != nil {
+				t.Fatal(err)
+			}
+			body, _ := io.ReadAll(response.Body)
+			_ = response.Body.Close()
+			if response.StatusCode != http.StatusForbidden || strings.Contains(string(body), key) || strings.Contains(string(body), id) {
+				t.Errorf("GET %s, with %s, is %d, want 403 and nothing of the course:\n%s", path, name, response.StatusCode, body)
+			}
+		}
+	}
+	if _, _, response := upgrade(t, addr, id, bridged(id), own); response.StatusCode != http.StatusSwitchingProtocols {
+		t.Errorf("a WebSocket with the key is %d, want 101", response.StatusCode)
+	}
+	// Of a course that is not there the answer is the same as of one that is.
+	_, _, there := upgrade(t, addr, id, "/ide/"+id+"/x/", own)
+	_, _, gone := upgrade(t, addr, "2026-12-10-120000-zzzz", "/ide/2026-12-10-120000-zzzz/x/", "http://"+ideHost("2026-12-10-120000-zzzz", addr))
+	if there.StatusCode != gone.StatusCode {
+		t.Errorf("without the key a course is %d and none is %d", there.StatusCode, gone.StatusCode)
+	}
+}
+
+// The address of an IDE that opens no more says where the new one is, in the language and the theme of
+// the interface, in the lesson's frame too.
+func TestAnOldAddressOfTheIDESaysWhereTheNewOneIs(t *testing.T) {
+	ru := testSettings()
+	ru.current = settings.Settings{Language: language.Russian, Theme: "light"}
+	for _, c := range []struct {
+		set        *fakeSettings
+		says, page string
+	}{
+		{testSettings(), "<h1>This address no longer opens the IDE</h1>", "background: #0f1114"},
+		{ru, "<h1>Этот адрес больше не открывает IDE</h1>", "background: #f7f8fa"},
+	} {
+		tu := newTutor(t, context.Background(), &fake.Provider{})
+		created, err := tu.Store().Create("Go")
+		if err != nil {
+			t.Fatal(err)
+		}
+		response := getFrom(t, signedIn(tu, testEnv(), testIDE(), c.set), http.MethodGet, created.ID+".localhost:8158", "/ide/"+created.ID+"/"+newToken().Key("ide:"+created.ID)+"/")
+		body, _ := io.ReadAll(response.Body)
+		if response.StatusCode != http.StatusForbidden || !strings.Contains(string(body), c.says) || !strings.Contains(string(body), c.page) {
+			t.Errorf("an old address is %d:\n%s", response.StatusCode, body)
+		}
+		want := gatePolicy + "frame-ancestors 'self' http://127.0.0.1:8158 http://localhost:8158"
+		if got := response.Header.Values("Content-Security-Policy"); !slices.Equal(got, []string{want}) || response.Header.Get("Cache-Control") != "no-store" {
+			t.Errorf("an old address has the policies %q and is kept %q", got, response.Header.Get("Cache-Control"))
+		}
+	}
+}
+
+// What the bridge passes on has nothing of the key: the address of the request has none, nor the Referer,
+// which holds the address of the page that asks.
+func TestTheContainerIsNotSentTheKey(t *testing.T) {
+	ide := testIDE()
+	var got http.Header
+	var asked string
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { got, asked = r.Header.Clone(), r.RequestURI }))
+	t.Cleanup(srv.Close)
+	ide.transport = &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "tcp", srv.Listener.Addr().String())
+	}}
+	handler, store, id := withCourse(t, ide)
+	other, err := store.Create("Rust")
+	if err != nil {
+		t.Fatal(err)
+	}
+	own := "http://" + id + ".localhost:8158"
+	for referer, want := range map[string]string{
+		"":                              "",
+		own + bridged(id):               own + "/",
+		own + bridged(id) + "a%2Fb?c=d": own + "/a%2Fb?c=d",
+		// Any other address is none of the container's: a page of gradus's, another course's IDE, and
+		// one of this origin that is not under the key.
+		"http://127.0.0.1:8158/courses/" + id + "/lesson":            "",
+		"http://" + other.ID + ".localhost:8158" + bridged(other.ID): "",
+		own + "/" + testToken.Key("ide:"+id):                         "",
+		"https://" + id + ".localhost:8158" + bridged(id):            "",
+		"%zz": "",
+	} {
+		request := httptest.NewRequest(http.MethodGet, bridged(id)+"static/a.js?v=1", nil)
+		request.Host = id + ".localhost:8158"
+		request.Header.Set("Cookie", "theirs=1")
+		if referer != "" {
+			request.Header.Set("Referer", referer)
+		}
+		handler.ServeHTTP(httptest.NewRecorder(), request)
+		if asked != "/static/a.js?v=1" || got.Get("Referer") != want || got.Get("Cookie") != "theirs=1" {
+			t.Errorf("with the Referer %q the container was asked %s with %v, want the Referer %q", referer, asked, got, want)
+		}
+		if sent := fmt.Sprint(asked, got); strings.Contains(sent, testToken.Key("ide:"+id)) || strings.Contains(sent, testToken.Secret()) {
+			t.Errorf("the container was sent the key or the token: %s", sent)
+		}
 	}
 }
 
@@ -886,7 +1028,7 @@ func TestASlowAnswerOfTheIDEOutlivesTheTimeoutsOfTheServer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+addr+"/ide/"+created.ID+"/slow", nil)
+	request, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://"+addr+bridged(created.ID)+"slow", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -958,7 +1100,7 @@ func TestTheIDEIsOfTheCoursesKit(t *testing.T) {
 		}
 	}
 	// Once the image is there, no host is listed: the card of the build is gone.
-	if got := stateOfIDE(t.Context(), testEnv(), testHost, "x", image.State{State: image.Built}, withTheKitOfTheTests(t), "en"); got.Hosts != nil || got.Kit != kittest.ID {
+	if got := stateOfIDE(t.Context(), testEnv(), "http://x", image.State{State: image.Built}, withTheKitOfTheTests(t), "en"); got.Hosts != nil || got.Kit != kittest.ID {
 		t.Errorf("the state built is %+v", got)
 	}
 }
@@ -976,23 +1118,23 @@ func TestTheIDENamesItsInterfaceAndTheFactsOfItsBuild(t *testing.T) {
 		Container: kits.Container{Relay: []string{"relay"}, CodeServer: &kits.CodeServer{Settings: "/s.json"}},
 	}
 	notBuilt := image.State{State: image.NotBuilt}
-	if got := stateOfIDE(t.Context(), testEnv(), testHost, "x", notBuilt, kit, language.Russian); got.Interface != "code-server" || got.Build == nil ||
+	if got := stateOfIDE(t.Context(), testEnv(), "http://x", notBuilt, kit, language.Russian); got.Interface != "code-server" || got.Build == nil ||
 		*got.Build != (buildView{Contents: "Грифельная доска.", Disk: "1 ГБ"}) {
 		t.Errorf("in Russian the state is %+v, %+v", got, got.Build)
 	}
-	if got := stateOfIDE(t.Context(), testEnv(), testHost, "x", notBuilt, kit, language.English); got.Build == nil || got.Build.Contents != "A slate." || got.Build.Time != "" {
+	if got := stateOfIDE(t.Context(), testEnv(), "http://x", notBuilt, kit, language.English); got.Build == nil || got.Build.Contents != "A slate." || got.Build.Time != "" {
 		t.Errorf("in English the facts are %+v", got.Build)
 	}
-	if got := stateOfIDE(t.Context(), testEnv(), testHost, "x", image.State{State: container.Running}, kit, language.English); got.Build != nil || got.Interface != "code-server" {
+	if got := stateOfIDE(t.Context(), testEnv(), "http://x", image.State{State: container.Running}, kit, language.English); got.Build != nil || got.Interface != "code-server" {
 		t.Errorf("a container running is %+v", got)
 	}
 	web := kit
 	web.Container.CodeServer = nil
 	web.Build = kits.Build{}
-	if got := stateOfIDE(t.Context(), testEnv(), testHost, "x", notBuilt, web, language.English); got.Interface != "web" || got.Build != nil {
+	if got := stateOfIDE(t.Context(), testEnv(), "http://x", notBuilt, web, language.English); got.Interface != "web" || got.Build != nil {
 		t.Errorf("a kit of another interface and no facts is %+v", got)
 	}
-	if got := stateOfIDE(t.Context(), testEnv(), testHost, "x", notBuilt, kits.Kit{ID: "bare"}, language.English); got.Interface != "" || got.Widen != nil {
+	if got := stateOfIDE(t.Context(), testEnv(), "http://x", notBuilt, kits.Kit{ID: "bare"}, language.English); got.Interface != "" || got.Widen != nil {
 		t.Errorf("a kit of no web interface is %+v", got)
 	}
 	// A kit that says its build downloads nothing is told from one that says nothing of it (entry 45).
@@ -1000,7 +1142,7 @@ func TestTheIDENamesItsInterfaceAndTheFactsOfItsBuild(t *testing.T) {
 		hosts []kits.Host
 		want  bool
 	}{{nil, false}, {[]kits.Host{}, true}} {
-		body, err := json.Marshal(stateOfIDE(t.Context(), testEnv(), testHost, "x", notBuilt, kits.Kit{ID: "bare", Hosts: c.hosts}, language.English))
+		body, err := json.Marshal(stateOfIDE(t.Context(), testEnv(), "http://x", notBuilt, kits.Kit{ID: "bare", Hosts: c.hosts}, language.English))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1012,10 +1154,10 @@ func TestTheIDENamesItsInterfaceAndTheFactsOfItsBuild(t *testing.T) {
 	// the card of the build saying it, and not once it is.
 	wide := kit
 	wide.Container.Widen = []kits.Widening{kits.TUN, kits.Namespaces}
-	if got := stateOfIDE(t.Context(), testEnv(), testHost, "x", notBuilt, wide, language.English); !slices.Equal(got.Widen, []kits.Widening{kits.Namespaces, kits.TUN}) {
+	if got := stateOfIDE(t.Context(), testEnv(), "http://x", notBuilt, wide, language.English); !slices.Equal(got.Widen, []kits.Widening{kits.Namespaces, kits.TUN}) {
 		t.Errorf("a kit that widens its boundary, not built, gives %q", got.Widen)
 	}
-	if got := stateOfIDE(t.Context(), testEnv(), testHost, "x", image.State{State: image.Built}, wide, language.English); got.Widen != nil {
+	if got := stateOfIDE(t.Context(), testEnv(), "http://x", image.State{State: image.Built}, wide, language.English); got.Widen != nil {
 		t.Errorf("a kit that widens its boundary, built, gives %q", got.Widen)
 	}
 }
@@ -1037,7 +1179,7 @@ func TestTheIDEOfACourseWatchesTheBuildOfItsKitAlone(t *testing.T) {
 		}
 		return kits.Named{ID: kit.ID, Standing: kits.Ready, Kit: kit}
 	}
-	states, stop := watchIDE(context.Background(), testHost, ide, env, "x", kitOf, func() string { return language.English })
+	states, stop := watchIDE(context.Background(), "http://x", ide, env, "x", kitOf, func() string { return language.English })
 	defer stop()
 	if state := <-states; state.Kit != "abacus" {
 		t.Fatalf("the first state is %+v", state)
