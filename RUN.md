@@ -173,48 +173,8 @@ its rules, never such a number. To find a task:
 |---|---|---|---|---|---|
 | [x] | T168 | Обновления из PR Dependabot | агент | — | — |
 | [x] | T169 | Четвёртая метка кэша на API Anthropic | я + агент | да | — |
-| [ ] | T170 | SonarCloud: причины и замечания к PR эпика | я + агент | — | T168, T169 |
+| [x] | T170 | SonarCloud: причины и замечания к PR эпика | я + агент | — | T168, T169 |
 
 **Почему такой порядок.** Зависимости первыми: новый Biome переформатирует файлы,
 и следующая задача пишет код уже на новых версиях. SonarCloud последней: ветку он
 анализирует только с открытия PR, и смотреть надо на весь код эпика.
-
-#### T170. SonarCloud: причины и замечания к PR эпика
-
-**Цель.** Открытых замечаний SonarCloud нет ни в `main`, ни в PR эпика, и каждое
-закрытое как «False positive» закрыто с причиной.
-
-**Почему.** Решать в `main` сейчас нечего: открытых замечаний ноль. Но у шести
-закрытых нет причины, а AGENTS.md её требует; и код эпика SonarCloud увидит
-только в PR.
-
-**Сделать.**
-
-- Проверить по коду шесть закрытых без причины. Если замечание верно, исправить
-  код; если ложно, написать причину для комментария. Предварительно ложны все:
-
-  | Правило | Где | Предварительная причина |
-  |---|---|---|
-  | docker:S5332 | `internal/container/testdata/tunnel/image/Dockerfile` | в образе нет сертификатов, архив Debian читается по HTTP; причина в комментарии файла |
-  | docker:S6472, два | `kits/lean/image/Dockerfile` | `GIT_CONFIG_KEY_*` — имя настройки git, не ключ |
-  | docker:S6472 | `kits/sql/image/Dockerfile` | `POSTGRES_KEY_SHA256` — сумма открытого ключа |
-  | docker:S6471 | `internal/kittest/testdata/abacus/image/Dockerfile` | образ тестов из `scratch`; uid задаёт gradus при запуске контейнера |
-  | javascript:S4036 | `tools/mockup/serve.mjs` | инструмент разработки зовёт `go` из `PATH` разработчика |
-
-- Когда все задачи эпика закрыты и PR открыт по слову владельца, прочитать
-  замечания к нему:
-  `curl -s 'https://sonarcloud.io/api/issues/search?componentKeys=RyazanovAlexander_gradus&pullRequest=<n>&issueStatuses=OPEN,CONFIRMED&ps=500'`,
-  так же hotspots (`api/hotspots/search`), CodeQL и `codecov/patch`. Исправить в
-  коде; «False positive» — последнее средство.
-- Причину, которая вернётся с новым кодом, записать в QUALITY.md, «The services»,
-  как там записана причина docker:S8545.
-
-**Мой шаг.** Вписать причины в комментарии на SonarCloud: для этого нужен вход
-владельца. Сказать, когда открыть PR.
-
-**Как проверить.** Запросы выше дают 0 для PR, а после слияния — для `main`. У
-каждого «False positive» есть комментарий: `additionalFields=comments` в том же
-запросе.
-
-**Разделы.** AGENTS.md, «Finishing a task», шаг 8; QUALITY.md, «The services» и
-«Versions».
