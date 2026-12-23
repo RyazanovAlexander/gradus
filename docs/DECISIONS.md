@@ -3939,7 +3939,8 @@ and the lesson was written:**
   lesson not about goroutines; the fixed one «верно», `executed`, and its
   node «подтверждено делом». The model put a test of its own into a file of
   its own. No call ended on its limits. The proxy saw `api.anthropic.com`
-  alone. The line under a card stays: the debt of the plan.
+  alone. The line under a card stays, accepted: entry 38, "What the tutor
+  writes around a card".
 
 **Amended by entry 38** (2026-12-14): the lines of the prompt above are
 facts now, no rule among them. The one way to answer a turn is the fact
@@ -4345,7 +4346,7 @@ third: the text is Russian, code and JSON.
   2026-12-17: `call.ended` holds the tokens of the call as the provider
   reports them.
 - **Caching the prompt** in the adapter of Anthropic's messages: an API's
-  loop sends the whole context on each of its turns (`run/DEBT.md`).
+  loop sends the whole context on each of its turns.
   Decided since, on 2026-12-17, by the cache between calls below.
 - A way for the model to read what the journal holds and the workspace no
   longer does — an earlier attempt, the output of a run.
@@ -4532,7 +4533,7 @@ read the 9,801 tokens of the turns before the lesson too. What it wrote is the
 lesson's own turns, written again in each call, as on Claude Code: the mark on
 the last message stands after the date, before which the next call puts new
 turns, so no later call finds what it wrote. A fourth mark, before the date,
-is put off (`run/DEBT.md`, D42).
+is put off (`run/DEBT.md`).
 
 **Rejected.**
 
@@ -6724,6 +6725,62 @@ Rejected in it:
 - **A larger bound than 64 KiB** now that there are pages: the snapshot of
   «Проверить» and entry 41 rest on it.
 
+**What the tutor writes around a card, accepted on 2026-12-23**, by the agent
+and the orchestrator of the work, on the owner's behalf, by the numbers of a
+probe on Claude Code 2.1.354 and `claude-opus-5-6`: three fresh courses, on the
+Go, the Python and the math kits, and two copies of courses of earlier probes,
+whose openings were given by hand the habit of 2026-12-09, the whole turn
+written before a call and again after it: no journal with such an opening was
+kept. The copies are short, a lesson or two each, so a course long in truth,
+whose own opening repeats, is not tried by this probe. 25 calls, 35 texts,
+13 cards in 12 calls; beside them the day's earlier probes, on the same
+versions, five courses: 27 calls, 38 texts, 12 cards in 11 calls.
+
+| | the probe | the day's earlier ones |
+|---|---|---|
+| calls with a card, words under it | 12 of 12 | 11 of 11 |
+| under it only what to do with the card or next | 6 | 7 |
+| under it something new: a question, what to check in the draft, a hint | 5 | 0 |
+| the call's only words, all under the card | 1 | 3 |
+| a part of the turn told again, shorter | 0 | 1 |
+| the whole turn written twice | 0 | 0 |
+| texts in another language than the learner's | 0 of 35 | 0 of 38 |
+| drafts of a goal that need what the container has not | 0 of 4 | 0 of 4 |
+
+- **The words under a card stay as the model writes them.** They are a line or
+  two, five of the twelve in the probe said something new, and none repeated the
+  turn. The turn written twice, seen on `claude-opus-5-5` until 2026-12-16, did
+  not come back in the four calls with a card of the two courses whose opening
+  shows it.
+- **The words on a check stand before the finish they propose**: the tutor put
+  them into the `summary` of `propose_finish`, so that the card holds them, and
+  wrote under it one line, on confirming it. One proposal was seen.
+- **The learner's language** was kept in all of the 73 texts, and in the 88 of
+  2026-12-22: the English of 2026-12-09 was the earlier model's.
+- **A goal names what the container holds.** Asked for pandas and requests, the
+  tutor drafted a goal on the standard library and said why; asked for
+  `errgroup`, `semaphore` and `goleak`, it offered a kit of the learner's own
+  with them, and, when that was declined, a goal of writing the learner's own.
+- **Known, and left**: of three questions by `ask_choice`, one asked about code
+  the tutor wrote only after the card, and one about code it never showed, which
+  it saw itself in its next turn. The prompt says already that a card stands in
+  its place among the texts.
+
+Looked at again when the model or Claude Code changes.
+
+Rejected in it:
+
+- **A fact in the results of the cards' tools**, that the learner sees the card
+  now: a result that said the turn was over did not stop the line, a wording
+  that the card ends the turn made the tutor write its whole turn again, and
+  there is no repeat left for it to cure.
+- **The card drawn after all the words of its call**, as the verdict is: the
+  tutor says where the card is, «на карточке выше», «на карточке ниже», by the
+  order it wrote in, which the screen would make untrue; and a card would move
+  down under the learner's hand while the words after it come.
+- **The words under a card hidden**: some of them are new, and gradus does
+  not hide what the model wrote.
+
 ## 39. While the tutor works, the screen shows it by motion, not by a line of words — Accepted
 
 Decided by the owner on 2026-12-15, by a remark on the stand: while the
@@ -7199,7 +7256,7 @@ the compiler compiles (below, "Decided in the task of the compilers kit").
     its tag, its state —; the kit's container — `container` and what
     follows below —; the kit's example and the test with Docker of every
     kit; the old images and volume, after the tag of each has changed (the
-    row of the debt on old images, D18 of the plan).
+    row of the debt on old images, closed since).
   - **The kit names its relay.** With no network, no port of the
     container is reached from the machine, so a program inside joins
     gradus to the web interface, as the Node of code-server's image does
@@ -8198,7 +8255,7 @@ the compiler compiles (below, "Decided in the task of the compilers kit").
     kit, and a fork bomb in it reaches the learner's machine; the
     learner's processes, of the IDE's uid, can kill code-server. The
     kit's `prompt.md` says so, as a fact; a limit for every kit is a row
-    of the debt (D34 of the plan) and a question of the decision on a
+    of the debt and a question of the decision on a
     kit that widens its boundary. Decided since by entry 44: 4,096
     processes and three quarters of the memory, for every kit.
   - **The name is «Linux»**, the category a new one, «Operating
@@ -8636,7 +8693,8 @@ the compiler compiles (below, "Decided in the task of the compilers kit").
     passing everywhere: a machine of Ubuntu whose AppArmor keeps them from
     a container has the loopback alone (entry 44, "The cost"). On such a
     runner of CI the kit's job passes with no lab run, which the log of
-    its example says, «1 passed, 2 skipped»; a row of the plan's debt.
+    its example says, «1 passed, 2 skipped». The runner CI uses has since run
+    the example whole.
   - **The picture** (the owner's): three hosts joined as a triangle,
     beside «Networks», in a violet of its own, #9457D6; chosen from five
     drawn in Claude Artifacts.
@@ -9307,7 +9365,7 @@ boundary for the course on networks on 2026-12-20. The rest is the
 agent's, by measure. It amends entries 35 and 41: the boundary of the
 course's container is no longer the same for every kit, and it has limits
 of processes and memory it did not have. It decides the row of the debt on
-the container's limits (D34 of the plan); the code is a task of its own.
+the container's limits; the code is a task of its own.
 Amended on 2026-12-21, in the task of ThreadSanitizer: `aslr`, a name
 more, by which a process turns off the randomization of its own addresses
 (below, "Decided in the task of ThreadSanitizer"). Amended on 2026-12-21,
