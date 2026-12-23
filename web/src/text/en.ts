@@ -606,6 +606,8 @@ export const en = {
             unreachable:
                 'The provider’s server cannot be reached. Start it or check -base-url, and write to the tutor again.',
             stopped: 'gradus stopped while the tutor was answering. Start gradus and write to the tutor again.',
+            interrupted:
+                'The answer was interrupted: you were deleting the course, but it could not be deleted. Write to the tutor again.',
         } as Record<string, string>,
         drafted: {
             turns: 'The tutor ran out of turns before it finished, but the draft of the kit is saved. Write “Go on”, and it goes on from this draft.',

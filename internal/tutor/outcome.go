@@ -39,6 +39,9 @@ const (
 	OutcomeUnreachable Outcome = "unreachable"
 	// OutcomeStopped is a call cut off because gradus stopped.
 	OutcomeStopped Outcome = "stopped"
+	// OutcomeInterrupted is a call cut off by a deletion of its course that failed: the course stays
+	// (entry 37).
+	OutcomeInterrupted Outcome = "interrupted"
 	// OutcomeFailed is a call that failed for another reason.
 	OutcomeFailed Outcome = "failed"
 )
@@ -103,6 +106,8 @@ func (o Outcome) advice(drafted bool) string {
 		return "start the provider's server, or check -base-url, and write to the tutor again"
 	case OutcomeStopped:
 		return "start gradus and write to the tutor again"
+	case OutcomeInterrupted:
+		return "the course stays: delete it again, or write to the tutor again"
 	}
 	return "write to the tutor again; if it fails again, the detail above says why"
 }

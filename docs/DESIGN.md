@@ -374,7 +374,8 @@ The agent loop is the only place where the model runs.
   it reaches through gradus's MCP server — gradus itself, which the engine
   starts as `gradus mcp -course DIR -call N` over stdio, with the course's
   folder and the call, whose journal up to the call's start
-  it reads for the state its tools check (entry 32); or an API adapter on
+  it reads for the state its tools check (entry 32), and which
+  runs their calls one at a time, in the order they came; or an API adapter on
   `net/http`, for the OpenAI-compatible format (OpenAI, OpenRouter, Ollama,
   llama.cpp) or Anthropic's messages. The learner chooses on the page of
   the settings, kept in `settings.json` of the folder of courses, or for one

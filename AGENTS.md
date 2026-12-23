@@ -68,7 +68,7 @@ words it is told in (entry 45) —, all checked against their JSON Schema by
 `internal/toolset` builds the tools of a call from the journal, and
 `internal/toolserver` is gradus's MCP server of them, which an engine starts
 as `gradus mcp` with the course's folder, the call and gradus's own
-address;
+address, and which runs their calls one at a time, in the order they came;
 `internal/workspace` holds the tools of execution — `write_file`,
 `read_file` and `run` on the course's `workspace/`, and the snapshot of a
 lesson's folder that «Проверить» hands in —; `run` runs its command in the

@@ -170,8 +170,7 @@ type Opened struct {
 
 // Lessons are the lessons of a course, on its route: the last one opened, whether it is closed, the
 // progress through its tasks, the folders of all, the last verdict on the lessons of each node, and
-// the lessons of the journal with their history. It is safe to use from several goroutines: the
-// tools of one call may be run at once.
+// the lessons of the journal with their history. It is safe to use from several goroutines.
 type Lessons struct {
 	graph *route.Graph
 

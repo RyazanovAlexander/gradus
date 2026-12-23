@@ -980,7 +980,8 @@ func (m *Manager) stop(c *course, b *box) {
 // container is removed — and the one a stop left before it, if any —, or until ctx ends. No
 // container of the course starts after it: a start, or a command, is ErrDeleted. A removal that
 // failed, or was not waited for to its end, says so, and the course may start a container again:
-// it is not deleted. A course with no container asks Docker nothing.
+// it is not deleted. Asked again, it removes the container Docker did not remove then. A course with no
+// container asks Docker nothing.
 func (m *Manager) Remove(ctx context.Context, id string) error {
 	m.mu.Lock()
 	m.deleted[id] = struct{}{}
@@ -990,11 +991,12 @@ func (m *Manager) Remove(ctx context.Context, id string) error {
 		left = append(left, c.leaving)
 	}
 	b := c.box
+	crashed := b != nil && b.ended
 	if b != nil {
 		left = append(left, b)
 		c.box = nil
 		// One that crashed is removed already, or is being removed by the one that ended it.
-		if !b.ended {
+		if !crashed {
 			c.leaving = b
 			// The stop runs on its own, so that ctx bounds the wait for it. Once gradus stops, Wait
 			// waits for its own stop of every container, not for this one.
@@ -1014,21 +1016,63 @@ func (m *Manager) Remove(ctx context.Context, id string) error {
 	m.forget(c)
 	m.mu.Unlock()
 	for _, each := range left {
-		var err error
-		select {
-		case <-each.gone:
-			err = each.removeErr
-		case <-ctx.Done():
-			err = ctx.Err()
-		}
-		if err != nil {
-			m.mu.Lock()
-			delete(m.deleted, id)
-			m.mu.Unlock()
-			return fmt.Errorf("the container of the course was not removed: %w", err)
+		err := gone(ctx, each)
+		// What Docker did not remove of one that crashed is among the stuck, and is tried again.
+		if err != nil && (each != b || !crashed || ctx.Err() != nil) {
+			return m.notRemoved(id, err)
 		}
 	}
-	return nil
+	// One Docker did not remove before, which none of these has taken the place of.
+	for {
+		stuck, err := m.stuckIn(id)
+		if err == nil && stuck != nil {
+			err = gone(ctx, stuck)
+		}
+		if err != nil {
+			return m.notRemoved(id, err)
+		}
+		if stuck == nil {
+			return nil
+		}
+	}
+}
+
+// gone waits until the container is removed, or until ctx ends, and gives why it may be there still.
+func gone(ctx context.Context, b *box) error {
+	select {
+	case <-b.gone:
+		return b.removeErr
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// notRemoved gives the course of a deletion that failed with err back: it may start a container again.
+func (m *Manager) notRemoved(id string, err error) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.deleted, id)
+	return fmt.Errorf("the container of the course was not removed: %w", err)
+}
+
+// stuckIn is the container of the course being deleted that Docker did not remove before, being removed
+// now; nil if there is none. Once gradus stops, no removal is begun, and one that stays is ErrStopping.
+func (m *Manager) stuckIn(id string) (*box, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	kit, stuck := m.stuck[id]
+	if !stuck {
+		return nil, nil
+	}
+	c := m.course(id)
+	if c.leaving != nil {
+		return c.leaving, nil
+	}
+	if m.ending() {
+		m.forget(c)
+		return nil, ErrStopping
+	}
+	return m.unstick(c, kit), nil
 }
 
 // Hold says that a page of the course is open, or a command of the model runs in its container

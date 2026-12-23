@@ -2234,6 +2234,30 @@ needed nothing kept.
   language and the theme in the browser's storage, apart from the model: one
   file holds the settings of gradus.
 
+**The calls of one turn run in the order they came**, decided on 2026-12-23
+by the orchestrator of the work on the owner's behalf. An engine's client may
+send the calls of one turn to gradus's MCP server at once, and the server's
+library gives each a goroutine of its own, which keeps no order: of two
+lessons opened so, the one left open while the call ran could be the earlier,
+and the tutor's files went into it, while the journal read afterwards had the
+later one open.
+
+- **One rule on every provider**: `gradus mcp` runs one call at a time, in the
+  order the calls came, whatever the tool, as gradus's own loop does on an
+  API. A call waits until the one before it is answered; one cancelled while
+  it waits is not run and holds no other.
+- **What it does not hold**: an engine that sends the calls of a turn in
+  another order than the model made them. Claude Code 2.1.354 was seen to send
+  five calls of one turn one by one, each after the answer to the last, in the
+  order of the turn.
+- **A long `run` holds those behind it**, as in gradus's own loop. The limit of
+  a tool is that of the call, 5 minutes on both engines (entry 31), so no call
+  is given up for its wait before the call of the model ends.
+- Rejected: the order made part of the lesson's state — `write_file`, `run`
+  and the route act on the same state, and each would need it too; a lock
+  around the tools alone — the goroutines come to it in any order, which a test
+  showed.
+
 **Amended by entry 41** (2026-12-16): the hosts the build of an image
 reaches are its kit's, those its `kit.yaml` names for a kit of this
 repository; gradus has none of its own, since the base of the image is the
@@ -2467,7 +2491,8 @@ fills in the frame of the call that entry 27 sets.
   - `call.ended`, gradus's: `{"call", "model", "version", "outcome",
     "detail"}` — the model and the engine's version once the provider said
     them; the outcome one of `answered`, `not-found`, `not-signed-in`,
-    `too-old`, `locked`, `turns`, `timeout`, `stopped` (gradus stopped) and
+    `too-old`, `locked`, `turns`, `timeout`, `stopped` (gradus stopped),
+    `interrupted` (a deletion of the course that failed, entry 37) and
     `failed`; and, for one but `answered`, what the provider said. Since
     entry 42, `usage` too: the tokens the call took, as the provider
     reported them.
@@ -3757,8 +3782,9 @@ and `give_verdict`:
   the order of the results, as before. A verdict «верно» read after the next
   lesson's result closes its own lesson, «right», not «replaced». The model
   sees which lesson its verdict went to. Rejected: showing that the order
-  cannot happen — an engine's MCP server may run the tools of one turn at
-  once; a field of the lesson in `call.result` — a change of the entry for
+  cannot happen — gradus's MCP server runs the tools of one turn in the order
+  of their calls (entry 27, 2026-12-23), but the engine may still give their
+  results in another; a field of the lesson in `call.result` — a change of the entry for
   what the result's words can say.
 - **The lessons are in the order of the calls that opened them**, not of
   their results: the last lesson opened is that of the latest call, and one
@@ -6049,7 +6075,8 @@ It decides what entry 28 left open and closes
 - **While a call of the model runs** — the tutor answers, checks a lesson
   after «Проверить», or runs a command in the container, which the model
   does only within a call —, the deletion interrupts it: the call is
-  cancelled, and gradus waits for its end and writes nothing of it.
+  cancelled, and gradus waits for its end and writes nothing of it, unless
+  the deletion fails.
 - **What gradus does, in order**: it takes the course, and where another
   gradus has it refuses the deletion, nothing touched (entry 30); from the
   start of the deletion, it
@@ -6065,10 +6092,17 @@ It decides what entry 28 left open and closes
   /api/courses/{id}`: 204, or 404 for a course that is not there; it goes
   on to its end if the page that asked is closed meanwhile.
 - **A deletion that fails.** One whose container was not removed gives the
-  course back as it was: nothing is erased yet. One whose erasure failed
-  leaves the course refused, since part of it may be gone, most likely
-  still listed with its journal; the dialog says that it failed, and the
-  deletion may be asked again.
+  course back: nothing is erased yet. If it interrupted a call of the model,
+  the call is then written to its end — the words the learner had seen, and
+  `call.ended` with the outcome `interrupted` —, and the chat says that the
+  answer was interrupted and the course was not deleted (decided on 2026-12-23
+  by the orchestrator of the work on the owner's behalf: the call was left with
+  no end, and the message with no word of why). Of two deletions at once, the
+  last to fail gives the course back, never one while the other goes on. A
+  deletion asked again removes the container that stayed before it erases
+  the folder. One whose erasure failed leaves the course refused, since part
+  of it may be gone, most likely still listed with its journal; the dialog
+  says that it failed, and the deletion may be asked again.
 - **The pages.** The page the deletion was asked from goes to «Мои
   курсы», and on «Мои курсы» the card goes. The course's stream says the
   course is deleted, and its chat and its lesson, open elsewhere, go to

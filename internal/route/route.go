@@ -174,8 +174,7 @@ type changed struct {
 
 // Graph is the route of a course: its nodes in the order they were added, every key ever given, so
 // that none is given twice, and the calls of change_route of the journal it was read from that it
-// applied, by their seq. It is safe to use from several goroutines: the tools of one call may be
-// run at once.
+// applied, by their seq. It is safe to use from several goroutines.
 type Graph struct {
 	mu      sync.Mutex
 	nodes   []Node

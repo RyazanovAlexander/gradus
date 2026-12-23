@@ -486,6 +486,7 @@ describe('advice', () => {
             'rate-limited',
             'unreachable',
             'stopped',
+            'interrupted',
             'failed',
         ];
         const said = outcomes.map((outcome) => advice(outcome, false, ru));

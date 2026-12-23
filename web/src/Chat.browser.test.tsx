@@ -373,6 +373,7 @@ describe('Chat in the browser', () => {
         'rate-limited',
         'unreachable',
         'stopped',
+        'interrupted',
         'failed',
         'something-new',
     ]) {
