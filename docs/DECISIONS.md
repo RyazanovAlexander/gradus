@@ -2159,6 +2159,17 @@ built:**
   back whole. It is not written into the journal, and the history of a later
   call holds none. Rejected: keeping it in the journal — it is the
   provider's, bound to its model, and nothing gradus reads.
+- **What a model of the OpenAI-compatible format thought** is given back
+  within the call too, since 2026-12-23, by the agent, after the probe of a
+  local model below. The format has no field for it, and a server names its
+  own: `reasoning_content`, as llama.cpp and DeepSeek do, or `reasoning`.
+  It goes back with the turn that called tools, under the name it came by,
+  and to no server that gave none; a value that is no text is passed over. A
+  server that refuses the field, as one that validates strictly may, is asked
+  again without it, and given none from then on, as with `stream_options`.
+  The journal and a later call hold none, as above. Before, the chat template
+  of the model wrote the turn as one with an empty thought, and the server
+  read the turn anew, not from its cache.
 - **The tools** are sent as the format names them — `tools` of `function`s
   with `parameters`, or `tools` with `input_schema` —, each schema as it is,
   and not at all for a request with none.
@@ -2441,7 +2452,48 @@ comes back by the event named with it.
   and its tools are checked against fakes: a model there may refuse or
   ignore what a fake takes. What brings it back: a key of either. A course is
   then run from its request to the goal confirmed. A local model needs no
-  key and is not part of this.
+  key and is not part of this: it is probed, below.
+- **DeepSeek's own API with a model that thinks**, known since 2026-12-23 from
+  its documentation, not tried: a request with tools has to hold the
+  `reasoning_content` of every earlier turn, those of earlier calls too, or
+  is refused with 400. gradus gives back that of the call alone, since the
+  journal holds none, so the second call of a course may fail there. What
+  brings it back: the owner, or a learner, calls gradus's tutor through that
+  API. Whether the journal then keeps what the model thought, which is
+  rejected above, is decided by what the API answers.
+
+**Probed on a local model**, on 2026-12-23, by the agent: the
+OpenAI-compatible adapter with the teacher's prompt, on llama.cpp's
+`llama-server` v1.2.0 (build b13368) and Qwen4-35B-A3B, Apache-2.0, in the
+quantization UD-Q4_K_M of `unsloth/Qwen4-35B-A3B-GGUF`, 35 GB, on the
+processor alone, 8 threads of a Ryzen AI 9 365, thinking at the level `low`.
+
+- **The course went** from the request through the goal confirmed and a route
+  of 12 nodes to the first lesson, its files written, its commands run in the
+  container, and a verdict on its first task by two runs. The model called
+  eight of gradus's tools, none with an input refused.
+- **The time.** The server read 56 to 73 tokens of a long prompt a second and
+  wrote 9 to 14. Of the 7 calls 5 ended with an answer, the first in 2:18, the
+  longest in 4:32, and 2 ran out of their 5 minutes: the one that built the
+  route, and the one that opened the lesson. What their tools had done stayed,
+  and the next call went on from it.
+- **The prompt is read whole twice**: at the first call, 7.3 thousand tokens,
+  1:40, and once the goal is confirmed, 9.3 thousand, 2:31, when the system
+  prompt and the tools change. Any other request had most of its prompt in the
+  server's cache.
+- **On a machine busy with other work** the same model read 10 to 34 tokens a
+  second and wrote 3 to 5: the goal was confirmed there too, but most calls
+  ran out of their time, and no lesson opened. The limit is not changed: a
+  learner takes a smaller model, or less thinking, by the server's own
+  settings.
+- **What it changed**: what the model thought is given back within the call,
+  above. With it, each request after a turn of tools had the whole of that
+  turn in the cache; without it, about 200 tokens were read anew. The ids of
+  the calls, a first piece with `content` null, the comments that keep the
+  stream open and the tokens in a last chunk with no choice were read as they
+  are.
+- **Not tried**: Ollama, whose stream the tests hold as its documentation has
+  it.
 
 ## 28. A course is a folder, and its journal is the source of truth — Accepted
 

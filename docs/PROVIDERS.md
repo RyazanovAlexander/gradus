@@ -324,6 +324,28 @@ completions and Anthropic's messages. What differs is per model and per
 runtime: `tool_choice`, tools through a prompt, how structured output is
 asked for.
 
+**Probed since**, on 2026-12-23, with gradus itself: `llama-server` v1.2.0
+(build b13368) and Qwen4-35B-A3B, a mixture of experts with 3 billion of its
+35 billion parameters active, Apache-2.0, in a quantization of 35 GB, on a
+processor with no graphics card. A course went from the request to a verdict in
+its first lesson; two calls of seven ran out of their 5 minutes. The numbers,
+and what the adapter gained by it, are in entry 27 of
+[DECISIONS.md](DECISIONS.md). The server was started so:
+
+```
+llama-server -m Qwen4-35B-A3B-UD-Q4_K_M-00001-of-00002.gguf -a Qwen4-35B-A3B \
+  --host 127.0.0.1 --port 8468 -t 8 -np 1 -c 65536 --jinja \
+  --reasoning-effort low
+gradus -provider openai -base-url http://127.0.0.1:8468/v1 -model Qwen4-35B-A3B
+```
+
+- It took about 32 GB of memory.
+- The template of the chat is the model's own. The level of thinking is set
+  on the server, not in gradus, and takes a share of the call's time.
+- The server says in its log that it cannot hold the `pattern` of gradus's
+  schemas, which is not anchored, and takes any text there; gradus checks
+  the input itself.
+
 ## The probe
 
 Outside the repository, in the session's scratch folder, on 2026-12-07 and,

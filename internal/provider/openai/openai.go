@@ -30,10 +30,12 @@ const DefaultBaseURL = "https://api.openai.com/v1"
 type Config = api.Config
 
 // API is an OpenAI-compatible API as a provider. plain is a server that refused the tokens asked
-// for, stream_options: from then on its requests ask for none (DECISIONS.md, entry 42).
+// for, stream_options: from then on its requests ask for none (DECISIONS.md, entry 42). thoughtless
+// is one that refused what its model thought given back: from then on it is given none.
 type API struct {
 	api.Adapter
-	plain atomic.Bool
+	plain       atomic.Bool
+	thoughtless atomic.Bool
 }
 
 var _ provider.Provider = (*API)(nil)
@@ -78,6 +80,29 @@ type chatMessage struct {
 	Content    string     `json:"content"`
 	ToolCalls  []toolCall `json:"tool_calls,omitempty"`
 	ToolCallID string     `json:"tool_call_id,omitempty"`
+	thought
+}
+
+// thought is what the model thought before its turn. The format has no field for it, and each
+// server that shows it names its own: llama.cpp and DeepSeek reasoning_content, Ollama, vLLM and
+// OpenRouter reasoning. It is given back within the call under the name it came by, and to no
+// server that gave none: the chat template of a model that thinks writes it before the calls of
+// the turn, and the server's cache holds the turn with it.
+type thought struct {
+	ReasoningContent words `json:"reasoning_content,omitempty"`
+	Reasoning        words `json:"reasoning,omitempty"`
+}
+
+// words is a text of a field the format does not set: any value but a string is none.
+type words string
+
+// UnmarshalJSON takes a string, and passes over any other value.
+func (w *words) UnmarshalJSON(data []byte) error {
+	var text string
+	if json.Unmarshal(data, &text) == nil {
+		*w = words(text)
+	}
+	return nil
 }
 
 // MarshalJSON writes the message with its content, which the format requires, but for a message
@@ -117,7 +142,7 @@ type functionTool struct {
 }
 
 // conversation is a call under way: the messages so far, the tools, the ids of the calls in them,
-// and the model's last turn.
+// and the model's last turn with what it thought before it.
 type conversation struct {
 	api      *API
 	messages []chatMessage
@@ -125,6 +150,7 @@ type conversation struct {
 	turns    int
 	ids      api.IDs
 	last     api.Answer
+	thought  thought
 }
 
 var _ api.Format = (*conversation)(nil)
@@ -180,12 +206,7 @@ func (c *conversation) Turn(ctx context.Context, emit func(provider.Event)) (api
 	}
 	post := api.Post{URL: a.URL, Header: header, Key: a.Key, Body: body}
 	resp, err := api.Send(ctx, a.Client, post)
-	// A server that validates the body strictly may refuse the field it does not know: the tokens
-	// are not worth the call, which is made again without them, and so are the later ones.
-	var failed *provider.FailedError
-	if err != nil && body.StreamOptions != nil && errors.As(err, &failed) && strings.Contains(failed.Detail, "stream_options") {
-		a.plain.Store(true)
-		body.StreamOptions = nil
+	for err != nil && c.without(&body, err) {
 		post.Body = body
 		resp, err = api.Send(ctx, a.Client, post)
 	}
@@ -216,12 +237,46 @@ func (c *conversation) Turn(ctx context.Context, emit func(provider.Event)) (api
 	}
 	c.ids.Give(answer.Calls, c.turns)
 	c.last = answer
+	c.thought = thought{ReasoningContent: words(s.reasoningContent.String()), Reasoning: words(s.reasoning.String())}
 	return answer, nil
 }
 
-// Answered adds the model's last turn and the results of its calls.
+// without takes out of the body a field the server refused, by the error it answered with, and says
+// whether it took one: a server that validates the body strictly may refuse a field it does not
+// know, and neither the tokens nor what the model thought is worth the call, which is made again
+// without, as the later ones are.
+func (c *conversation) without(body *chatRequest, err error) bool {
+	var failed *provider.FailedError
+	if !errors.As(err, &failed) {
+		return false
+	}
+	if body.StreamOptions != nil && strings.Contains(failed.Detail, "stream_options") {
+		c.api.plain.Store(true)
+		body.StreamOptions = nil
+		return true
+	}
+	if !strings.Contains(failed.Detail, "reasoning") {
+		return false
+	}
+	// The messages of the body are the conversation's own: the next turn has them without it too.
+	took := false
+	for i := range c.messages {
+		took = took || c.messages[i].thought != thought{}
+		c.messages[i].thought = thought{}
+	}
+	if took {
+		c.api.thoughtless.Store(true)
+	}
+	return took
+}
+
+// Answered adds the model's last turn, with what it thought before it, and the results of its calls.
 func (c *conversation) Answered(results []provider.ToolResult) {
-	c.messages = append(c.messages, messages(api.Message{Role: api.Assistant, Text: c.last.Text, Calls: c.last.Calls})...)
+	turn := messages(api.Message{Role: api.Assistant, Text: c.last.Text, Calls: c.last.Calls})
+	if !c.api.thoughtless.Load() {
+		turn[0].thought = c.thought
+	}
+	c.messages = append(c.messages, turn...)
 	c.messages = append(c.messages, messages(api.Message{Role: api.User, Results: results})...)
 }
 
@@ -237,6 +292,7 @@ type chunk struct {
 	Choices []struct {
 		Index int `json:"index"`
 		Delta struct {
+			thought
 			Content   string `json:"content"`
 			ToolCalls []struct {
 				Index    int    `json:"index"`
@@ -273,10 +329,13 @@ type stream struct {
 	key     string
 	started bool
 	text    strings.Builder
-	calls   []*pending
-	at      map[int]*pending
-	reason  string
-	done    bool
+	// reasoningContent and reasoning are what the model thought, by the field it came in.
+	reasoningContent strings.Builder
+	reasoning        strings.Builder
+	calls            []*pending
+	at               map[int]*pending
+	reason           string
+	done             bool
 	// usage is the tokens of the request, once a chunk gave them.
 	usage *provider.Usage
 }
@@ -319,6 +378,8 @@ func (s *stream) take(_, data string) error {
 			s.text.WriteString(choice.Delta.Content)
 			s.emit(provider.Delta{Text: choice.Delta.Content})
 		}
+		s.reasoningContent.WriteString(string(choice.Delta.ReasoningContent))
+		s.reasoning.WriteString(string(choice.Delta.Reasoning))
 		for _, piece := range choice.Delta.ToolCalls {
 			s.piece(piece.Index, piece.ID, piece.Function.Name, piece.Function.Arguments)
 		}
