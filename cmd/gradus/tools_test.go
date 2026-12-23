@@ -30,6 +30,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
 	"github.com/RyazanovAlexander/gradus/internal/route"
+	"github.com/RyazanovAlexander/gradus/internal/token"
 	"github.com/RyazanovAlexander/gradus/internal/toolset"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
@@ -46,6 +47,9 @@ func newCourse(t *testing.T, confirmed bool) (string, int64) {
 	builtin = kittest.Kits(t)
 	store := course.NewStore(t.TempDir())
 	defer store.Close()
+	if _, err := token.Load(store.Dir(), t.Errorf); err != nil {
+		t.Fatal(err)
+	}
 	created, err := store.Create("Go")
 	if err != nil {
 		t.Fatal(err)

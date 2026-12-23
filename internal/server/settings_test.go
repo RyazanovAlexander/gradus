@@ -123,7 +123,7 @@ func put(t *testing.T, handler http.Handler, body string) *http.Response {
 
 func settingsHandler(t *testing.T, set *fakeSettings) http.Handler {
 	t.Helper()
-	return Handler(newTutor(t, context.Background(), &fake.Provider{}), testEnv(), testIDE(), set)
+	return signedIn(newTutor(t, context.Background(), &fake.Provider{}), testEnv(), testIDE(), set)
 }
 
 func TestThePageOfTheSettingsIsTheInterface(t *testing.T) {
@@ -301,7 +301,7 @@ func putTheme(t *testing.T, handler http.Handler, body string) *http.Response {
 func TestAThemeIsKeptGivenBackAndTurnsTheIDEs(t *testing.T) {
 	set := testSettings()
 	ide := testIDE()
-	handler := Handler(newTutor(t, context.Background(), &fake.Provider{}), testEnv(), ide, set)
+	handler := signedIn(newTutor(t, context.Background(), &fake.Provider{}), testEnv(), ide, set)
 	var got settings.View
 	answer(t, putTheme(t, handler, `{"theme":"light"}`), http.StatusOK, &got)
 	if want := (settings.View{Provider: "claude-code", Language: "en", Theme: "light"}); got != want || set.Get() != want {
@@ -320,7 +320,7 @@ func TestAThemeIsKeptGivenBackAndTurnsTheIDEs(t *testing.T) {
 func TestAThemeTheInterfaceDoesNotHaveIsRefused(t *testing.T) {
 	set := testSettings()
 	ide := testIDE()
-	handler := Handler(newTutor(t, context.Background(), &fake.Provider{}), testEnv(), ide, set)
+	handler := signedIn(newTutor(t, context.Background(), &fake.Provider{}), testEnv(), ide, set)
 	for _, body := range []string{`{"theme":"sepia"}`, `{"theme":""}`, `{}`} {
 		var refused struct{ Error string }
 		answer(t, putTheme(t, handler, body), http.StatusBadRequest, &refused)
@@ -344,7 +344,7 @@ func TestAThemeThatCannotBeWrittenIsAFault(t *testing.T) {
 	set := testSettings()
 	set.broken = true
 	ide := testIDE()
-	handler := Handler(newTutor(t, context.Background(), &fake.Provider{}), testEnv(), ide, set)
+	handler := signedIn(newTutor(t, context.Background(), &fake.Provider{}), testEnv(), ide, set)
 	var failed struct{ Error string }
 	answer(t, putTheme(t, handler, `{"theme":"light"}`), http.StatusInternalServerError, &failed)
 	if failed.Error == "" || set.Theme() != "dark" || ide.repainted != 0 {

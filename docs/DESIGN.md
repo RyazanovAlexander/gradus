@@ -356,7 +356,11 @@ The agent loop is the only place where the model runs.
 
 - **HTTP server and session**: serves the interface, receives the learner's
   messages, widgets and button presses,
-  streams updates over SSE, renders the state files. A course's stream
+  streams updates over SSE, renders the state files. It listens on 127.0.0.1
+  and answers only who brings its token, which the learner opens once in the
+  address gradus prints and the browser keeps in a cookie; without it a page
+  says what to open, and the API is 401 (entry 46). The origin of a course's
+  IDE does not ask for it yet. A course's stream
   gives the entries of its journal, the call under way when the page came,
   the pieces of the message the model is writing and the share of the
   subscription; a call's end holds the tokens it took, as the provider
@@ -656,7 +660,8 @@ The agent loop is the only place where the model runs.
   of programs — `~/.local/share` or `$XDG_DATA_HOME` on Linux,
   `~/Library/Application Support` on macOS, `%LOCALAPPDATA%` on Windows
   (entry 30) — or the one the flag `-courses` names, with `settings.json`, the learner's settings — the model, the
-  language and the theme of the interface (entries 24 and 27) —, and in it
+  language and the theme of the interface (entries 24 and 27) —, `token`, gradus's
+  token, readable by the learner alone (entry 46), and in it
   one folder for each course, named by the time it was
   created, `2026-12-08-153012-k7f2` (entries 28 and 30 of the decision log),
   which holds:

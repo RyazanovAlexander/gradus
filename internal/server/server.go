@@ -18,6 +18,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/RyazanovAlexander/gradus/internal/token"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/web"
 )
@@ -78,9 +79,9 @@ func Listen(port int) (net.Listener, error) {
 // /pages/{id}/{seq} with a policy of its own that sandboxes it; and gradus mcp's request to run a
 // command of the model in a course's container, at /api/courses/{id}/run; 404 at any other path. The
 // IDE of each course, code-server in its container, is at /ide/{id}/ of an origin of its own
-// (bridge).
-func Handler(tu *tutor.Tutor, env Environment, ide IDE, set Settings) http.Handler {
-	return handler(web.Dist(), tu, env, ide, set)
+// (bridge). All but the IDE is given only to who brings the token, key (gate).
+func Handler(tu *tutor.Tutor, env Environment, ide IDE, set Settings, key token.Token) http.Handler {
+	return handler(web.Dist(), tu, env, ide, set, key)
 }
 
 // handler answers from the files of a build, index.html and assets/, from the courses and from the
@@ -90,7 +91,8 @@ func Handler(tu *tutor.Tutor, env Environment, ide IDE, set Settings) http.Handl
 // cannot read the answer, but a request that changes something would be done: a course created or
 // a message sent, and the learner's quota spent on the call. CrossOriginProtection refuses, 403, a
 // request but GET, HEAD and OPTIONS that the browser marks as another site's, by Sec-Fetch-Site or
-// by an Origin that is not the Host.
+// by an Origin that is not the Host. A program of another user of this machine sends what it likes in
+// both, and has no token (gate).
 //
 // The origin of a course's IDE (ideCourse) has the bridge alone, and gradus's own names all the rest,
 // where there is no /ide/ (DECISIONS.md, entry 45). To gradus's API the IDE is another site as any
@@ -98,7 +100,7 @@ func Handler(tu *tutor.Tutor, env Environment, ide IDE, set Settings) http.Handl
 // WebSockets besides (bridge); but its answers are code-server's, with their headers as they are,
 // not gradus's: the policy of gradus's own pages would refuse the workbench its frame and replace
 // the one code-server gives a file of workspace/.
-func handler(files fs.FS, tu *tutor.Tutor, env Environment, ide IDE, set Settings) http.Handler {
+func handler(files fs.FS, tu *tutor.Tutor, env Environment, ide IDE, set Settings, key token.Token) http.Handler {
 	mux := http.NewServeMux()
 	page := pageOf(files, set.Language, set.Theme)
 	// GET takes HEAD too; another method is answered 405 by the mux.
@@ -126,9 +128,9 @@ func handler(files fs.FS, tu *tutor.Tutor, env Environment, ide IDE, set Setting
 	routeIDE(mux, tu, ide, env, set.Language)
 	routeRun(mux, tu)
 	routeShow(mux, tu, ide, env, set.Language)
-	routePages(mux, tu)
+	routePages(mux, tu, key)
 	protection := http.NewCrossOriginProtection()
-	pages := withHeaders(loopbackHost(protection.Handler(mux)))
+	pages := withHeaders(loopbackHost(protection.Handler(gate(key, set, mux))))
 	bridged := protection.Handler(bridge(tu, ide))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if _, ofIDE := ideCourse(r.Host); ofIDE {
@@ -230,10 +232,15 @@ func newServer(handler http.Handler) *http.Server {
 // manager's, with gradus. Requests that have not finished are cut off, and Serve says so, as it says
 // of calls, of a build and of containers that have not ended. A WebSocket of the bridge, which a
 // stop does not wait for, ends with its container. A failure to serve is returned as it is.
-func Serve(ctx context.Context, listener net.Listener, tu *tutor.Tutor, env Environment, ide IDE, set Settings) error {
-	return serve(ctx, listener, Handler(tu, env, ide, set), func(ctx context.Context) error {
+func Serve(ctx context.Context, listener net.Listener, tu *tutor.Tutor, env Environment, ide IDE, set Settings, key token.Token) error {
+	return serve(ctx, listener, Handler(tu, env, ide, set, key), waitFor(tu, env, ide))
+}
+
+// waitFor waits for the calls of the model, the build of the image and the stop of the containers.
+func waitFor(tu *tutor.Tutor, env Environment, ide IDE) func(context.Context) error {
+	return func(ctx context.Context) error {
 		return errors.Join(tu.Wait(ctx), env.Wait(ctx), ide.Wait(ctx))
-	})
+	}
 }
 
 // serve answers with the handler on the listener until ctx is done, then stops, and waits for what
@@ -277,16 +284,9 @@ const htmlLang = `<html lang="en" data-theme="dark">`
 // interface reads from <html lang> and <html data-theme> at its start, before it draws a word or a
 // colour: lang gives "en" or "ru", and theme "dark" or "light", which the settings alone hold, so
 // nothing but those is written into the page. A build that does not open as htmlLang is answered as
-// it is, in English and dark. A page asked for at a name of this machine that may not frame the IDE of
-// a course is sent to localhost, on the same port (framesIDE).
+// it is, in English and dark.
 func pageOf(files fs.FS, lang, theme func() string) page {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if !framesIDE(r.Host) {
-			// Of the request the address takes the port, as a number, and what follows the host.
-			to := "http://localhost" + portOf(r.Host) + "/" + strings.TrimLeft(r.URL.RequestURI(), "/")
-			http.Redirect(w, r, to, http.StatusTemporaryRedirect)
-			return
-		}
 		body, err := fs.ReadFile(files, "index.html")
 		if err != nil {
 			http.NotFound(w, r)

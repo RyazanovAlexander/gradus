@@ -41,7 +41,7 @@ func withOwnKit(t *testing.T) *ownKit {
 	o := &ownKit{t: t, folder: filepath.Join(own, "haskell"), marks: filepath.Join(courses, kits.MarksFile), store: course.NewStore(courses), env: testEnv(), ide: testIDE()}
 	o.tu = newTutorOf(t, context.Background(), o.store, &fake.Provider{}, kits.NewRegistry(kittest.Kits(t), own))
 	o.tu.Execute(o.ide, "")
-	o.handler = Handler(o.tu, o.env, o.ide, testSettings())
+	o.handler = signedIn(o.tu, o.env, o.ide, testSettings())
 	return o
 }
 
@@ -265,10 +265,11 @@ func TestACommandRunsInTheKitConfirmedNow(t *testing.T) {
 	o := withOwnKit(t)
 	o.ide.result = container.Result{Output: "ok\n"}
 	id := o.course()
+	keepToken(t, o.store.Dir())
 	srv := httptest.NewServer(o.handler)
 	defer srv.Close()
 	run := func() error {
-		_, err := toolset.Remote(srv.URL, id)(context.Background(), "lesson", []string{"abacus", "count", "."})
+		_, err := toolset.Remote(srv.URL, o.store.Folder(id))(context.Background(), "lesson", []string{"abacus", "count", "."})
 		return err
 	}
 	var state image.State

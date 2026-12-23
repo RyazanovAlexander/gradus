@@ -62,6 +62,7 @@ import {
     textOf,
     workbench,
 } from '../screens.mjs';
+import { ask, contextFor } from '../token.mjs';
 import {
     ANSWER_TO_SCALE,
     ANSWERS,
@@ -279,7 +280,7 @@ test('startGradus passes the flags after its port', async (t) => {
     const echo = path.join(dir, 'echo');
     await fs.writeFile(
         echo,
-        `#!/bin/sh\necho "$@" > '${dir}/args'\necho 'gradus is at http://127.0.0.1:1/'\nexec sleep 30\n`,
+        `#!/bin/sh\necho "$@" > '${dir}/args'\necho 'gradus is at http://127.0.0.1:1/?token=5ec'\nexec sleep 30\n`,
         {
             mode: 0o755,
         },
@@ -295,7 +296,7 @@ test('startGradus gives gradus the environment it is given', async (t) => {
     const echo = path.join(dir, 'echo');
     await fs.writeFile(
         echo,
-        `#!/bin/sh\necho "$MARK" > '${dir}/mark'\necho 'gradus is at http://127.0.0.1:1/'\nexec sleep 30\n`,
+        `#!/bin/sh\necho "$MARK" > '${dir}/mark'\necho 'gradus is at http://127.0.0.1:1/?token=5ec'\nexec sleep 30\n`,
         {
             mode: 0o755,
         },
@@ -508,7 +509,7 @@ test('startGradus says what gradus said when it ends before it is stopped', asyn
     const brief = path.join(dir, 'brief');
     await fs.writeFile(
         brief,
-        `#!/bin/sh\necho 'gradus is at http://127.0.0.1:1/'\nsleep 0.2\necho 'panic: boom' >&2\nexit 2\n`,
+        `#!/bin/sh\necho 'gradus is at http://127.0.0.1:1/?token=5ec'\nsleep 0.2\necho 'panic: boom' >&2\nexit 2\n`,
         {
             mode: 0o755,
         },
@@ -529,7 +530,9 @@ test('startGradus says nothing of a gradus it stopped itself', async (t) => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'gradus-screens-'));
     t.after(() => fs.rm(dir, { recursive: true, force: true }));
     const waits = path.join(dir, 'waits');
-    await fs.writeFile(waits, "#!/bin/sh\necho 'gradus is at http://127.0.0.1:1/'\nexec sleep 30\n", { mode: 0o755 });
+    await fs.writeFile(waits, "#!/bin/sh\necho 'gradus is at http://127.0.0.1:1/?token=5ec'\nexec sleep 30\n", {
+        mode: 0o755,
+    });
     const said = t.mock.method(console, 'error', () => {});
     const gradus = await startGradus(waits);
     await gradus.close();
@@ -1035,14 +1038,14 @@ for (const bypassCSP of [false, true]) {
             const own = await serveGradus(binary, {
                 ide: '<!doctype html><title>hostile</title><p>A page of the container.</p>',
             });
-            const context = await browser.newContext({ bypassCSP });
+            const context = await contextFor(browser, own.url, { bypassCSP });
             try {
                 const lesson = await LESSON.prepare(browser, own.url);
                 const { origin } = new URL(own.url);
                 const id = new URL(lesson).pathname.split('/')[2];
                 const kept = async () => ({
-                    courses: await (await fetch(new URL('api/courses', own.url))).text(),
-                    settings: await (await fetch(new URL('api/settings', own.url))).text(),
+                    courses: await (await ask(new URL('api/courses', own.url))).text(),
+                    settings: await (await ask(new URL('api/settings', own.url))).text(),
                     journal: await fs.readFile(path.join(own.courses, id, 'state', 'journal.jsonl'), 'utf8'),
                 });
                 const before = await kept();
@@ -1136,7 +1139,7 @@ test('with gradus', withGradus, async (t) => {
 
     await t.test('serveGradus keeps the courses in a folder of its own, and removes it when stopped', async () => {
         const own = await serveGradus(binary);
-        const course = await fetch(new URL('api/courses', own.url), {
+        const course = await ask(new URL('api/courses', own.url), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ request: 'Go' }),
@@ -1149,10 +1152,13 @@ test('with gradus', withGradus, async (t) => {
     });
 
     await t.test('gradus answers at the address it printed, and stops', async () => {
-        const own = await startGradus(binary);
-        assert.equal((await fetch(own.url)).status, 200);
+        const courses = await fs.mkdtemp(path.join(os.tmpdir(), 'gradus-screens-'));
+        t.after(() => fs.rm(courses, { recursive: true, force: true }));
+        const own = await startGradus(binary, { args: ['-courses', courses] });
+        assert.equal((await ask(own.url)).status, 200);
+        assert.equal((await fetch(own.url)).status, 401);
         await own.close();
-        await assert.rejects(fetch(own.url));
+        await assert.rejects(ask(own.url));
         await own.close();
     });
 

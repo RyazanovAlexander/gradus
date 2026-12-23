@@ -1,14 +1,17 @@
 package server
 
 import (
+	"crypto/hmac"
 	"errors"
 	"html"
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/pages"
+	"github.com/RyazanovAlexander/gradus/internal/token"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 )
 
@@ -36,7 +39,11 @@ const framePolicy = "default-src 'none'; frame-src 'self'; style-src 'unsafe-inl
 // closed lesson opens — is given gradus's own frame of it, framed, whose frame-src holds it to
 // gradus's address. A browser that sends no Sec-Fetch-Dest gets the frame, and its frame, which
 // asks with ?framed, the page, so that it does not frame itself again.
-func routePages(mux *http.ServeMux, tu *tutor.Tutor) {
+//
+// A frame is first led to the same address with the page's own key: the sandbox makes the page
+// another site to the browser, which sends no cookie when the page loads itself anew, by its script or
+// by a link, and with the key it is let in by its address (gate). The key opens this one page.
+func routePages(mux *http.ServeMux, tu *tutor.Tutor, key token.Token) {
 	mux.HandleFunc("GET /pages/{id}/{seq}", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 		seq, err := strconv.ParseInt(r.PathValue("seq"), 10, 64)
@@ -67,10 +74,30 @@ func routePages(mux *http.ServeMux, tu *tutor.Tutor) {
 			_, _ = w.Write([]byte(framed(id, seq, title)))
 			return
 		}
+		if !opensLessonPage(key, r) {
+			query := r.URL.Query()
+			query.Set(pageKeyParam, lessonPageKey(key, r))
+			http.Redirect(w, r, r.URL.EscapedPath()+"?"+query.Encode(), http.StatusSeeOther)
+			return
+		}
 		w.Header().Set("Content-Security-Policy", pagePolicy)
 		w.Header().Set("X-Frame-Options", "SAMEORIGIN")
 		_, _ = w.Write([]byte(pages.Document(page)))
 	})
+}
+
+// pageKeyParam names the key of a lesson's page in its address.
+const pageKeyParam = "key"
+
+// lessonPageKey is the key of the page of a lesson at the path of the request.
+func lessonPageKey(key token.Token, r *http.Request) string {
+	return key.Key("page:" + r.URL.Path)
+}
+
+// opensLessonPage says whether the address is of a page of a lesson and holds that page's key.
+func opensLessonPage(key token.Token, r *http.Request) bool {
+	return strings.HasPrefix(r.URL.Path, "/pages/") &&
+		hmac.Equal([]byte(r.URL.Query().Get(pageKeyParam)), []byte(lessonPageKey(key, r)))
 }
 
 // framed is gradus's frame of the page the call numbered seq made, for a tab of its own: the page

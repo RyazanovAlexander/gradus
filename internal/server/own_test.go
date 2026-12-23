@@ -37,7 +37,7 @@ func TestNoKitOfTheLearnersOwnIsBuiltOrRun(t *testing.T) {
 	tu := newTutorOf(t, context.Background(), store, &fake.Provider{}, registry)
 	env, ide := testEnv(), testIDE()
 	tu.Execute(ide, "")
-	handler := Handler(tu, env, ide, testSettings())
+	handler := signedIn(tu, env, ide, testSettings())
 
 	for _, id := range []string{"own-haskell", "own-broken", "haskell"} {
 		// The learner confirms a kit of their own on its page, which says why it cannot be read too; the

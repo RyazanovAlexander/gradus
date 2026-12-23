@@ -53,20 +53,22 @@ func TestACommandOfGradusMCPRunsInTheCoursesContainer(t *testing.T) {
 }
 
 // TestGradusMCPReachesTheRunOfGradus: run of gradus mcp, toolset.Remote, and gradus's own API agree
-// on the path, the body and the answer, through a server on the loopback as gradus is.
+// on the path, the body, the token and the answer, through a server on the loopback as gradus is.
 func TestGradusMCPReachesTheRunOfGradus(t *testing.T) {
 	ide := testIDE()
 	ide.result = container.Result{Code: 0, Output: "ok\n"}
-	handler, _, id, _ := withLesson(t, ide)
-	srv := httptest.NewServer(handler)
+	handler, store, id, _ := withLesson(t, ide)
+	keepToken(t, store.Dir())
+	// gradus itself, with no token brought but gradus mcp's own.
+	srv := httptest.NewServer(handler.(bringer).next)
 	defer srv.Close()
 
-	got, err := toolset.Remote(srv.URL, id)(context.Background(), "lesson", []string{"abacus", "count", "."})
+	got, err := toolset.Remote(srv.URL, store.Folder(id))(context.Background(), "lesson", []string{"abacus", "count", "."})
 	if err != nil || got != ide.result {
 		t.Errorf("Remote = %+v, %v", got, err)
 	}
 	ide.execErr = &container.NotReadyError{State: image.State{State: image.NotBuilt}}
-	if _, err := toolset.Remote(srv.URL, id)(context.Background(), "lesson", []string{"abacus", "count", "."}); err == nil || err.Error() != ide.execErr.Error() {
+	if _, err := toolset.Remote(srv.URL, store.Folder(id))(context.Background(), "lesson", []string{"abacus", "count", "."}); err == nil || err.Error() != ide.execErr.Error() {
 		t.Errorf("Remote with no image = %v, want %v", err, ide.execErr)
 	}
 }

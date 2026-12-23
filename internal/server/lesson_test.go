@@ -22,7 +22,7 @@ import (
 
 func TestALessonIsAskedForAndShownWithTheRoute(t *testing.T) {
 	tu := newTutor(t, context.Background(), &fake.Provider{})
-	handler, store := Handler(tu, testEnv(), testIDE(), testSettings()), tu.Store()
+	handler, store := signedIn(tu, testEnv(), testIDE(), testSettings()), tu.Store()
 	created, err := store.Create("Go")
 	if err != nil {
 		t.Fatal(err)
@@ -67,7 +67,7 @@ func TestALessonIsAskedForAndShownWithTheRoute(t *testing.T) {
 
 func TestTheRouteGivesTheStepsOfTheOpenLessonAndTheirMarks(t *testing.T) {
 	tu := newTutor(t, context.Background(), &fake.Provider{})
-	handler, store := Handler(tu, testEnv(), testIDE(), testSettings()), tu.Store()
+	handler, store := signedIn(tu, testEnv(), testIDE(), testSettings()), tu.Store()
 	created, err := store.Create("Go")
 	if err != nil {
 		t.Fatal(err)
@@ -109,7 +109,7 @@ func TestTheRouteGivesTheStepsOfTheOpenLessonAndTheirMarks(t *testing.T) {
 
 func TestATaskIsCheckedAndSkipped(t *testing.T) {
 	tu := newTutor(t, context.Background(), &fake.Provider{})
-	handler, store := Handler(tu, testEnv(), testIDE(), testSettings()), tu.Store()
+	handler, store := signedIn(tu, testEnv(), testIDE(), testSettings()), tu.Store()
 	id := routed(t, store)
 	tool := called(t, store, id, lesson.Name, `{"node":"memory","title":"тест падает","dir":"lessons/01","theory":"Т","task":"З","steps":["один","два"]}`, false)
 	if err := os.MkdirAll(filepath.Join(course.WorkspacePath(store.Folder(id)), "lessons", "01"), 0o700); err != nil {
@@ -200,7 +200,7 @@ func TestTheLessonOfNoCourseIsNotFound(t *testing.T) {
 func TestALessonIsCheckedAndSkipped(t *testing.T) {
 	hold := make(chan struct{})
 	tu := newTutor(t, context.Background(), &fake.Provider{Hold: hold})
-	handler, store := Handler(tu, testEnv(), testIDE(), testSettings()), tu.Store()
+	handler, store := signedIn(tu, testEnv(), testIDE(), testSettings()), tu.Store()
 	id := routed(t, store)
 	check, skip := "/api/courses/"+id+"/lesson/check", "/api/courses/"+id+"/lesson/skip"
 	var failure struct{ Error string }

@@ -136,7 +136,7 @@ func TestADeletionWhoseContainerStaysCanBeAskedAgain(t *testing.T) {
 	tu := newTutor(t, context.Background(), &fake.Provider{})
 	ide := testIDE()
 	ide.removeErr = errors.New("docker did not answer")
-	handler := Handler(tu, testEnv(), ide, testSettings())
+	handler := signedIn(tu, testEnv(), ide, testSettings())
 	created, err := tu.Store().Create("Go")
 	if err != nil {
 		t.Fatal(err)
@@ -161,7 +161,7 @@ func TestADeletionWhoseContainerStaysCanBeAskedAgain(t *testing.T) {
 
 func TestNoCourseIsDeletedOnceGradusStops(t *testing.T) {
 	tu := newTutor(t, context.Background(), &fake.Provider{})
-	handler := Handler(tu, testEnv(), testIDE(), testSettings())
+	handler := signedIn(tu, testEnv(), testIDE(), testSettings())
 	created, err := tu.Store().Create("Go")
 	if err != nil {
 		t.Fatal(err)
@@ -181,7 +181,7 @@ func TestTheIDEOfADeletedCourseIsNotFound(t *testing.T) {
 	ide := testIDE()
 	// The course was deleted after the page asked whether it is there.
 	ide.startErr = container.ErrDeleted
-	handler := Handler(tu, testEnv(), ide, testSettings())
+	handler := signedIn(tu, testEnv(), ide, testSettings())
 	created, err := tu.Store().Create("Go")
 	if err != nil {
 		t.Fatal(err)

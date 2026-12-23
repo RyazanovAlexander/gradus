@@ -51,6 +51,7 @@ import {
     putOwnKit,
     putOwnKits,
 } from './ownkit.mjs';
+import { ask, contextFor, keepToken } from './token.mjs';
 import {
     ANSWER,
     ANSWER_TO_SCALE,
@@ -256,7 +257,7 @@ export const CHAT = {
     // The course is made once, through the start screen, as the learner makes one, and the
     // conversation is had in it; each state opens it anew.
     prepare: async (browser, url) => {
-        const context = await browser.newContext();
+        const context = await contextFor(browser, url);
         try {
             const page = await context.newPage();
             await offline(page, url);
@@ -411,7 +412,7 @@ export const PAGE = {
     // The conversation of the chat, then the goal confirmed: the chat opens the page by itself once
     // the tutor has built the route; then the lesson asked for and opened.
     prepare: async (browser, url) => {
-        const context = await browser.newContext();
+        const context = await contextFor(browser, url);
         try {
             const page = await context.newPage();
             await offline(page, url);
@@ -557,7 +558,7 @@ export const COURSES = {
     viewport: { width: 1440, height: 900 },
     ready: (page) => page.getByRole('link', { name: /Цель уточняется в чате/ }).waitFor(),
     prepare: async (browser, url) => {
-        const context = await browser.newContext();
+        const context = await contextFor(browser, url);
         try {
             const page = await context.newPage();
             await offline(page, url);
@@ -807,7 +808,7 @@ export const QUOTA_STREAM = {
 
 /** The conversation of the chat, the route, then the lesson asked for and the question asked: the lesson's page. */
 const lessonPage = async (browser, url) => {
-    const context = await browser.newContext();
+    const context = await contextFor(browser, url);
     try {
         const page = await context.newPage();
         await offline(page, url);
@@ -985,7 +986,7 @@ const built = (url, done, kit = DRAWN_KIT) => acted(url, `${kit}/build`, done);
 /** Asks gradus at `url` for the `action` on the environment of a kit, <kit>/<action>, as built does for a build. */
 async function acted(url, action, done) {
     const kit = action.slice(0, action.lastIndexOf('/'));
-    const answer = await fetch(new URL(`api/environment/${action}`, url), {
+    const answer = await ask(new URL(`api/environment/${action}`, url), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: '{}',
@@ -999,7 +1000,7 @@ async function acted(url, action, done) {
 /** Waits until the state of the environment of the kit satisfies `done`, asking gradus at `url` for nothing but it; returns that state. */
 async function stateOf(url, kit, done) {
     for (let tries = 0; tries < 200; tries++) {
-        const state = await (await fetch(new URL(`api/environment/${kit}`, url))).json();
+        const state = await (await ask(new URL(`api/environment/${kit}`, url))).json();
         if (done(state)) {
             return state;
         }
@@ -1279,11 +1280,11 @@ export const KIT_FALLEN = {
 
 /** Starts the container of the one course of the gradus at `url`, as its lesson's page does, and waits until it runs. */
 async function running(url) {
-    const [{ id }] = await (await fetch(new URL('api/courses', url))).json();
+    const [{ id }] = await (await ask(new URL('api/courses', url))).json();
     const address = new URL(`api/courses/${id}/ide`, url);
-    await fetch(address, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    await ask(address, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     for (let tries = 0; tries < 200; tries++) {
-        const { state } = await (await fetch(address)).json();
+        const { state } = await (await ask(address)).json();
         if (state === 'running') {
             return;
         }
@@ -1402,7 +1403,7 @@ const dated = (screen, seen, board, said) => ({
  * mockup.
  */
 async function finished(screen, browser, url, confirm) {
-    const context = await browser.newContext({ viewport: screen.viewport, deviceScaleFactor: 1 });
+    const context = await contextFor(browser, url, { viewport: screen.viewport, deviceScaleFactor: 1 });
     try {
         const page = await context.newPage();
         await offline(page, url);
@@ -1718,7 +1719,7 @@ export const FINISH_LIST = {
     viewport: { width: 1440, height: 900 },
     ready: (page) => page.getByRole('link', { name: /Финиш достигнут/ }).waitFor(),
     prepare: async (browser, url) => {
-        const context = await browser.newContext();
+        const context = await contextFor(browser, url);
         try {
             const page = await context.newPage();
             await offline(page, url);
@@ -2171,7 +2172,7 @@ async function askForKit(page, chat, message, nth) {
  * card says the words of `confirm`.
  */
 const kitChat = async (browser, url, { request = KIT_ASK, confirm = null } = {}) => {
-    const context = await browser.newContext();
+    const context = await contextFor(browser, url);
     try {
         const page = await context.newPage();
         await offline(page, url);
@@ -2305,7 +2306,7 @@ const deletedState = (name, narrow = false) => ({
     part: cardOf('gone', { narrow }),
     reset: async (gradus) => {
         await gradus.restart('running');
-        const answer = await fetch(new URL(`api/kits/own-${OWN_KIT}`, gradus.url), { method: 'DELETE' });
+        const answer = await ask(new URL(`api/kits/own-${OWN_KIT}`, gradus.url), { method: 'DELETE' });
         if (answer.status !== 204) {
             throw new Error(`gradus answered the deletion of the kit with ${answer.status}: ${await answer.text()}`);
         }
@@ -2476,7 +2477,7 @@ export const KIT_NARROW = {
         const id = await putFormerKit(url, gradus.courses);
         await stateOf(url, id, (state) => state.state === 'built');
         await gradus.keeps();
-        const context = await browser.newContext();
+        const context = await contextFor(browser, url);
         try {
             const page = await context.newPage();
             await offline(page, url);
@@ -2533,7 +2534,7 @@ export const SETTINGS = {
         await page.getByRole('heading', { level: 2, name: 'Модель' }).waitFor();
     },
     prepare: async (_browser, url) => {
-        const response = await fetch(new URL('api/settings', url), {
+        const response = await ask(new URL('api/settings', url), {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ provider: 'claude-code', model: '', baseURL: '' }),
@@ -2621,8 +2622,9 @@ export async function serveMockup(options) {
 
 /**
  * gradus, the binary at `binary`, on `port` of 127.0.0.1, a free one if 0, with the flags `args`
- * besides, in the environment `env`, the process's if none: the address it prints, and how to stop
- * it. Fails if it ends, or says nothing of its address within `timeout` ms. If it ends later, before
+ * besides, in the environment `env`, the process's if none: the address it prints, without its token,
+ * which token.mjs keeps for its requests, and how to stop it. Fails if it ends, or says nothing of its
+ * address within `timeout` ms. If it ends later, before
  * it is stopped, what it said goes to the console: the pages that then fail to load would not say
  * why.
  */
@@ -2651,10 +2653,11 @@ export function startGradus(binary, { args = [], timeout = 10_000, env = process
                 return;
             }
             stdout += chunk;
-            const address = /gradus is at (http:\/\/127\.0\.0\.1:\d+\/)/.exec(stdout);
+            const address = /gradus is at (http:\/\/127\.0\.0\.1:\d+\/)\?token=(\w+)\s/.exec(stdout);
             if (address) {
                 settled = true;
                 clearTimeout(timer);
+                keepToken(address[1], address[2]);
                 resolve({
                     url: address[1],
                     close: async () => {
@@ -2905,7 +2908,7 @@ async function repaint(page) {
  */
 export async function shoot(browser, url, screen, state, { style, steps = [], mockup = false } = {}) {
     // A screen of the finish is drawn in the time zone its preparing chose: there the day of the finish is not the mockup's.
-    const context = await browser.newContext({
+    const context = await contextFor(browser, url, {
         viewport: screen.viewport,
         deviceScaleFactor: 1,
         timezoneId: screen.timezone,

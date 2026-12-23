@@ -54,7 +54,8 @@ gradus knows, and gives every course's container a limit of processes and
 memory. Entry 45 lets the learner have kits of their own, written by the
 tutor in a course's chat or put in place by hand, outside the binary, each
 confirmed by its very files before it is built or run, and gives the IDE of
-every kit an origin apart from gradus's. Still in question: entry 8, for the
+every kit an origin apart from gradus's. Entry 46 has gradus answer only who
+has its token, on a machine other users share. Still in question: entry 8, for the
 clone of a repository.
 
 ---
@@ -198,6 +199,10 @@ is not the catalogue rejected here, which stays rejected.
 **Amended by entry 45** (2026-12-22): «Наборы» will show the learner's own
 kits too, folders on their machine. Still no catalogue: gradus fetches no
 kit by a link and shares none.
+
+**Amended by entry 46** (2026-12-23): gradus answers only who has its token.
+It is of the machine's folder of courses, not of a person: there are still no
+accounts and no sign-in.
 
 ## 9. No teacher Docker image for now — Accepted; amended by entry 35, the course's image
 
@@ -1112,7 +1117,9 @@ https://claude.ai/artifact/CC3dPgWAWp2W9nwFwUN7VB.
   origin, never gradus's, though it comes from gradus's port; its
   `default-src 'none'` loads nothing and connects nowhere, the network or
   gradus's API, and lets the page no frame of an address and no worker.
-  The page's script and style are its own, within it.
+  The page's script and style are its own, within it. Its address in the
+  frame holds a key of that page alone, by which it can load itself anew
+  (entry 46).
 - **The frame** in the lesson is an iframe of that address with
   `sandbox="allow-scripts"` — no same origin, no popups, no forms, no
   navigation of the page around it — and `referrerpolicy="no-referrer"`.
@@ -2990,6 +2997,9 @@ learner's own kits too, `kits/`, and the marks of their confirmation,
 `kits.json`; a course's folder may hold the drafts of kits its tutor writes,
 `kits/`.
 
+**Amended by entry 46** (2026-12-23): it holds gradus's token too, `token`, and is
+made at the start, not with the first course.
+
 ## 31. The learner's code and the model's commands run on the learner's machine, in a sandbox of the OS; the learner writes in their own editor — Accepted; superseded by entry 35 but for the allowlist
 
 Decided by the owner on 2026-12-08, before the lesson was built: where the
@@ -4809,8 +4819,8 @@ the IDE and its states (below, "What the lesson's screen chose, on
   Docker in Docker buys over the host's socket is separation, not safety:
   images, containers and paths of its own, not the host's (below, "Not
   covered, and known").
-- **A token of gradus for a machine shared with other users** is put off,
-  a row of `run/DEBT.md`.
+- **A token of gradus for a machine shared with other users** was put off
+  here; entry 46 decides it.
 - **The work** is three tasks: the image and its build; the course's
   container and the bridge of `/ide/`, with its checks of `Host` and
   `Origin`; `run` in the container, with the refusal of `.vscode/` and the
@@ -5404,6 +5414,8 @@ moved into the course's container and the sandbox of the OS was removed:
   for the interface already; the request goes to the loopback through no
   proxy, whatever the proxy variables say; no server is added. The body is
   JSON, so another site's page cannot send it, as the interface's requests.
+  Since entry 46 it brings gradus's token too, which `gradus mcp` reads from
+  its file: the engine is given none.
   Rejected: `gradus mcp` running `docker` itself — the learner's variables
   of Docker would reach the engine, and nothing there starts or holds the
   container; the container started by gradus for every call with the tools
@@ -11017,3 +11029,74 @@ on a real model: Claude Code 2.1.354, `claude-opus-5-6`, Docker 29.10.1.
 
 **Not decided here.** An exchange of
 kits, by a link or a catalogue, stays out (entry 8).
+
+## 46. gradus answers only who has its token — Accepted
+
+Decided on 2026-12-23, in the epic of the debt, whose plan the owner accepted; the forks were
+decided by the agent, to whom the owner had left them.
+
+**Decision.** gradus has a token, and its pages and its API answer only who brings it. The learner
+opens the address gradus prints, `http://127.0.0.1:8158/?token=…`, once in a browser, which keeps it
+from then on.
+
+**Why.** gradus listens on 127.0.0.1, which every user of the machine reaches. The checks of `Host`
+and `Origin` (entry 35) hold against another site's page, whose browser says truly where it comes
+from, and not against a program, which says what it likes: another user could read the courses, spend
+the learner's subscription and run commands in a course's container.
+
+- **The token lives on between starts**, in `token` of the folder of courses, beside
+  `settings.json`: 32 random bytes in hex, in a file of mode 0600. A start that finds it
+  open to others closes it, makes a new token, since they may have read the old one, and says so.
+  A new one at each start would break every tab open and every bookmark. Two graduses
+  of one folder have one token, taken under a lock of the folder. Deleting the file and starting
+  gradus again makes another. The folder of courses is made at the start for it.
+- **The browser keeps it in a cookie**: `HttpOnly`, `SameSite=Strict`, of this host alone, for 400
+  days, the most a browser keeps one. Cookies know no ports, so its name ends in the start of a hash
+  of the token: graduses of two folders on two ports do not drive out each other's, those of one
+  folder share it. `127.0.0.1` and `localhost` are two hosts to a browser, each with a cookie of its
+  own; any other name of this machine leads to `localhost` first, the token with it.
+- **The address is exchanged by a page, not by a redirect.** It answers 200 with the cookie and a
+  page that opens the same address without the token at once. Measured on 2026-12-23 in Chromium 159,
+  Firefox 159 and WebKit 27.2 of Playwright: after a link on another site — a chat, the terminal of an
+  editor in the browser — a redirect is still that site's request, and a `Strict` cookie just set is
+  not sent with it; with the page it is, and the history of the tab does not hold the address with the
+  token. By the same page a link of another site to gradus, first asked for without the cookie, is
+  asked for once more; a frame is not, since one of gradus's sandbox is another site to the browser
+  each time it asks.
+- **The page of a lesson loads itself anew by a key of its own.** Its sandbox (entry 24) makes it
+  another site to the browser: a reload by its own script or by a link comes with no cookie. A frame
+  that asks for `/pages/{id}/{seq}` with the token is led to the same address with `?key=…`, an HMAC of
+  that path by the token, which opens that page alone and gives nothing of the token.
+- **With no token** the API answers 401 with an error in JSON, and a page says to open the address
+  from the terminal, in the language and the theme of the interface. Every route asks, the files of
+  the build too: a rule with no exception is one a test can hold, and one reads every route of the
+  package.
+- **A script brings it in a header**, `Authorization: Bearer`, from the file. The API does not take it
+  from an address, which is written down in more places.
+- **`gradus mcp` reads it from the file** for its `run`, by the course's folder it is given, beside
+  which it finds the learner's kits as well. The plan had it in the environment, which would have
+  passed it through Claude Code or Codex; now the engine has it neither in its arguments, which every
+  user of the machine reads, nor in its environment, nor in the configuration of the server.
+- **It is printed in that address alone.** The type of the token does not print itself, so no line of
+  the log holds it by mistake. The checks of `Host` and `Origin` stay as they were.
+
+**What it does not hold.**
+
+- The programs of the learner's own user, which read the file as gradus does.
+- Another user who reads the address where it was written: a log of gradus that others may read, or
+  the arguments of a browser that a link in a terminal starts, which stay readable as long as it runs.
+  A browser already open, or the address pasted, leaves none.
+- A server of another user on another port of 127.0.0.1, once the learner opens it themselves: the
+  browser sends it the cookies of 127.0.0.1, whatever the port.
+- The IDE of a course, on an origin of its own, where the cookie does not come: it is still open, a
+  row of `run/DEBT.md`.
+
+**Rejected.**
+
+- **A token for each start**, as above.
+- **A code in the address that opens once**: it closes the arguments of the browser, and leaves the
+  learner with a second browser, or a preview of the link, to start gradus again.
+- **`SameSite=Lax`**, with which a redirect would do: it lets another site's link open a page of
+  gradus with the cookie at once, and the one page costs less than to weigh each GET for it.
+- **A password, or an account**: there is one learner (entry 8).
+- **A socket of the system in place of a port**, which has an owner: a browser opens none.

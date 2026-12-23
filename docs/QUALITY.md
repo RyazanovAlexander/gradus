@@ -26,7 +26,8 @@ The recipes of the [justfile](../justfile). `just check` runs them all, in
 the order of the table, and CI runs the same, a step each, but `ci-image`, a
 job of its own; `just fmt` formats
 the code, `just notice` writes [NOTICE](../NOTICE), and `just run` builds the
-interface and starts gradus on 127.0.0.1.
+interface and starts gradus on 127.0.0.1, at the address it prints: with its token,
+which a browser needs once (DECISIONS.md, entry 46).
 
 | Recipe | What it runs | It fails when |
 |---|---|---|

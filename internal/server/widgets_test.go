@@ -27,7 +27,7 @@ var asking = []provider.Event{
 
 func TestAWidgetIsAnsweredAndTheGoalConfirmed(t *testing.T) {
 	tu := newTutor(t, context.Background(), &fake.Provider{Events: asking})
-	handler := Handler(tu, testEnv(), testIDE(), testSettings())
+	handler := signedIn(tu, testEnv(), testIDE(), testSettings())
 	var created course.Course
 	answer(t, post(t, handler, `{"request": "Go"}`, nil), http.StatusCreated, &created)
 	ended(t, tu, created.ID, 2)
@@ -65,7 +65,7 @@ func TestAWidgetIsAnsweredAndTheGoalConfirmed(t *testing.T) {
 
 func TestAnAnswerOrAConfirmationThatIsNotOneIsRefused(t *testing.T) {
 	tu := newTutor(t, context.Background(), &fake.Provider{Events: asking})
-	handler := Handler(tu, testEnv(), testIDE(), testSettings())
+	handler := signedIn(tu, testEnv(), testIDE(), testSettings())
 	var created course.Course
 	answer(t, post(t, handler, `{"request": "Go"}`, nil), http.StatusCreated, &created)
 	ended(t, tu, created.ID, 2)
@@ -113,7 +113,7 @@ func TestAGoalConfirmedTellsTheIDEItsKit(t *testing.T) {
 	}
 	tu := newTutor(t, context.Background(), &fake.Provider{Events: drafting})
 	ide := testIDE()
-	handler := Handler(tu, testEnv(), ide, testSettings())
+	handler := signedIn(tu, testEnv(), ide, testSettings())
 	var created course.Course
 	answer(t, post(t, handler, `{"request": "Go"}`, nil), http.StatusCreated, &created)
 	ended(t, tu, created.ID, 2)

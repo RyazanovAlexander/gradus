@@ -164,7 +164,7 @@ func (e *fakeEnv) counts() (builds, asked int) {
 
 func environmentHandler(t *testing.T, env *fakeEnv) http.Handler {
 	t.Helper()
-	return Handler(newTutor(t, context.Background(), &fake.Provider{}), env, testIDE(), testSettings())
+	return signedIn(newTutor(t, context.Background(), &fake.Provider{}), env, testIDE(), testSettings())
 }
 
 func TestTheEnvironmentIsAskedAnewOnEachRead(t *testing.T) {
@@ -193,7 +193,7 @@ func TestTheEnvironmentIsAskedAnewOnEachRead(t *testing.T) {
 		t.Errorf("the state is\n%s\nwant\n%s", body, want)
 	}
 	// In Russian, the step is named as the Dockerfile names it.
-	body = served(t, getFrom(t, Handler(newTutor(t, context.Background(), &fake.Provider{}), env, testIDE(), inRussian()), http.MethodGet, "127.0.0.1:8158", "/api/environment/abacus"), "application/json; charset=utf-8")
+	body = served(t, getFrom(t, signedIn(newTutor(t, context.Background(), &fake.Provider{}), env, testIDE(), inRussian()), http.MethodGet, "127.0.0.1:8158", "/api/environment/abacus"), "application/json; charset=utf-8")
 	if !strings.Contains(string(body), `"name":"Костяшки"`) {
 		t.Errorf("the state in Russian is %s", body)
 	}
@@ -358,7 +358,7 @@ func TestAStopWaitsForTheBuild(t *testing.T) {
 	env.waitErr = errors.New("the build of the image did not end")
 	served := make(chan error, 1)
 	go func() {
-		served <- Serve(ctx, listener, newTutor(t, ctx, &fake.Provider{}), env, testIDE(), testSettings())
+		served <- Serve(ctx, listener, newTutor(t, ctx, &fake.Provider{}), env, testIDE(), testSettings(), testToken)
 	}()
 	cancel()
 	select {

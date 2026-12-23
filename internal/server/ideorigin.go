@@ -59,7 +59,7 @@ func portOf(host string) string {
 // framesIDE says whether a page of gradus asked for at host may frame the IDE of a course: at
 // 127.0.0.1 or localhost, which idePolicies names. This machine has other names — [::1], where a
 // port is forwarded on IPv6, any 127.*, localhost with the root's dot —, and a policy cannot name an
-// address of IPv6, so a page asked for at one of them is sent to localhost (pageOf).
+// address of IPv6, so a page asked for at one of them is sent to localhost (gate).
 func framesIDE(host string) bool {
 	if name, _, err := net.SplitHostPort(host); err == nil {
 		host = name

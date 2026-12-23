@@ -238,7 +238,7 @@ func withCourse(t *testing.T, ide *fakeIDE) (http.Handler, *course.Store, string
 	if err != nil {
 		t.Fatal(err)
 	}
-	return Handler(tu, testEnv(), ide, testSettings()), tu.Store(), created.ID
+	return signedIn(tu, testEnv(), ide, testSettings()), tu.Store(), created.ID
 }
 
 // testHost is the host the tests ask gradus's own pages at.
@@ -323,7 +323,7 @@ func TestTheStepOfTheIDEIsNamedInTheLanguageOfTheInterface(t *testing.T) {
 			t.Fatal(err)
 		}
 		writeGoal(t, tu.Store(), created.ID, `{"subject":"S","why":"W","term":"T","finish":["F"],"kit":"`+kittest.ID+`"}`)
-		handler := Handler(tu, testEnv(), ide, c.set)
+		handler := signedIn(tu, testEnv(), ide, c.set)
 		ide.set(created.ID, building, 0)
 		ide.onStart = building
 
@@ -510,7 +510,7 @@ func TestAStopWaitsForTheContainers(t *testing.T) {
 	ide.waitErr = errors.New("the containers of the courses did not stop")
 	served := make(chan error, 1)
 	go func() {
-		served <- Serve(ctx, listener, newTutor(t, ctx, &fake.Provider{}), testEnv(), ide, testSettings())
+		served <- Serve(ctx, listener, newTutor(t, ctx, &fake.Provider{}), testEnv(), ide, testSettings(), testToken)
 	}()
 	cancel()
 	select {
@@ -674,7 +674,7 @@ func TestTheIDEHasAnOriginOfItsOwn(t *testing.T) {
 		// gradus's own names have none.
 		{testHost, "/ide/" + id + "/", http.StatusNotFound},
 		{"localhost:8158", "/ide/" + id + "/", http.StatusNotFound},
-		{"localhost.:8158", "/ide/" + id + "/", http.StatusNotFound},
+		{"localhost.:8158", "/ide/" + id + "/", http.StatusTemporaryRedirect}, // to localhost, where there is none
 		{testHost, "/ide/" + id, http.StatusNotFound},
 		// The IDE's has nothing of gradus's.
 		{own + ":8158", "/", http.StatusNotFound},
@@ -734,7 +734,7 @@ func TestAGETChangesNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	handler := Handler(tu, env, ide, testSettings())
+	handler := signedIn(tu, env, ide, testSettings())
 	for _, path := range []string{
 		"/", "/courses", "/courses/" + id, "/courses/" + id + "/chat", "/courses/" + id + "/lesson", "/kits", "/kits/" + kittest.ID, "/kits/own-haskell", "/settings",
 		"/kits/" + kittest.ID + "/environment", "/pages/" + id + "/1", "/api/courses", "/api/courses/" + id, "/api/courses/" + id + "/route",
@@ -923,7 +923,7 @@ func TestTheIDEIsOfTheCoursesKit(t *testing.T) {
 	}{{testSettings(), "Go to build abacus"}, {inRussian(), "Go для сборки abacus"}} {
 		ide := testIDE()
 		tu := newTutor(t, context.Background(), &fake.Provider{})
-		handler := Handler(tu, testEnv(), ide, c.set)
+		handler := signedIn(tu, testEnv(), ide, c.set)
 		none, err := tu.Store().Create("None")
 		if err != nil {
 			t.Fatal(err)

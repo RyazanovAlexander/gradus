@@ -7,6 +7,8 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { ask } from './token.mjs';
+
 /** The name of the folder of the kit, which is its id without own-. */
 export const OWN_KIT = 'haskell';
 
@@ -231,7 +233,7 @@ export async function changeCourseKit(courses, { back = false } = {}) {
 /** Waits until the example of the kit with the id has ended, by its tile. */
 async function exampleEnded(url, id) {
     for (let tries = 0; tries < 200; tries++) {
-        const { kits } = await (await fetch(new URL('api/kits', url))).json();
+        const { kits } = await (await ask(new URL('api/kits', url))).json();
         if (kits.some((kit) => kit.id === id && kit.example !== undefined)) {
             return;
         }
@@ -251,9 +253,9 @@ export async function forgetExample(courses, name) {
 /** Confirms the kit of the folder as it is, by gradus's API: its id in gradus. */
 async function confirm(url, name) {
     const id = `own-${name}`;
-    const asked = await fetch(new URL(`api/kits/${id}/confirmation`, url));
+    const asked = await ask(new URL(`api/kits/${id}/confirmation`, url));
     const { hash } = await asked.json();
-    const confirmed = await fetch(new URL(`api/kits/${id}/confirm`, url), {
+    const confirmed = await ask(new URL(`api/kits/${id}/confirm`, url), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ hash }),

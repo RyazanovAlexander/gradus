@@ -26,6 +26,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/pages"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/route"
+	"github.com/RyazanovAlexander/gradus/internal/token"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 	"github.com/RyazanovAlexander/gradus/internal/workspace"
 	"github.com/RyazanovAlexander/gradus/kits"
@@ -45,6 +46,9 @@ func newCourse(t *testing.T, confirmed bool) (store *course.Store, id string, ca
 func courseOf(t *testing.T, draft string, confirmed bool) (store *course.Store, id string, call int64) {
 	t.Helper()
 	store = course.NewStore(t.TempDir())
+	if _, err := token.Load(store.Dir(), t.Errorf); err != nil {
+		t.Fatal(err)
+	}
 	created, err := store.Create("Go")
 	if err != nil {
 		t.Fatal(err)
@@ -368,7 +372,7 @@ func TestRunInTheMCPServerAsksGradus(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := Remote(gradus.URL, id)(ctx, "lesson", []string{"abacus", "count"}); !errors.Is(err, context.Canceled) {
+	if _, err := Remote(gradus.URL, folder)(ctx, "lesson", []string{"abacus", "count"}); !errors.Is(err, context.Canceled) {
 		t.Errorf("a run whose call ended = %v", err)
 	}
 }

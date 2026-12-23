@@ -231,7 +231,7 @@ func testAKitsPage(t *testing.T, kit kits.Kit) {
 func TestTheKitsOfTheLearnersOwnAreAmongTheTiles(t *testing.T) {
 	folder := filepath.Join(t.TempDir(), "kits")
 	registry := kits.NewRegistry(kittest.Kits(t), folder)
-	handler := Handler(tutor.New(context.Background(), course.NewStore(filepath.Join(t.TempDir(), "courses")), &fake.Provider{}, registry), testEnv(), testIDE(), inRussian())
+	handler := signedIn(tutor.New(context.Background(), course.NewStore(filepath.Join(t.TempDir(), "courses")), &fake.Provider{}, registry), testEnv(), testIDE(), inRussian())
 	ids := func(list kitList) []string {
 		ids := make([]string, 0, len(list.Kits))
 		for _, tile := range list.Kits {
@@ -360,7 +360,7 @@ func TestAKitThatIsNotThereIsNotFound(t *testing.T) {
 func withKit(t *testing.T, kit kits.Kit, set *fakeSettings) http.Handler {
 	t.Helper()
 	tu := tutor.New(context.Background(), course.NewStore(filepath.Join(t.TempDir(), "courses")), &fake.Provider{}, kits.NewRegistry([]kits.Kit{kit}, ""))
-	return Handler(tu, testEnv(), testIDE(), set)
+	return signedIn(tu, testEnv(), testIDE(), set)
 }
 
 // A kit with no description of its environment is given with null for it.

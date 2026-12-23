@@ -20,7 +20,7 @@ func TestACourseAnotherGradusHasIsRefusedByItsWord(t *testing.T) {
 		t.Fatal(err)
 	}
 	second := newTutorIn(t, context.Background(), course.NewStore(first.Store().Dir()), &fake.Provider{})
-	handler := Handler(second, testEnv(), testIDE(), testSettings())
+	handler := signedIn(second, testEnv(), testIDE(), testSettings())
 
 	at := "/api/courses/" + created.ID
 	hash := strings.Repeat("a", 64)

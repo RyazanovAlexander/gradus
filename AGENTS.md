@@ -29,7 +29,11 @@ IDE, and serves the pages the tutor wrote for its lessons at `/pages/{id}/{seq}`
 each sandboxed by a policy of its own, and reads and changes the learner's
 settings at `/api/settings`, and gives each page and its own words the
 learner reads in the language of them, and each page in their theme;
-`internal/settings` keeps them, what the model is called through and the
+all of it only for who brings its token, but the IDE of a course (entry 46);
+`internal/token` keeps that, in `token` of the folder of courses, readable by
+the learner alone: the address gradus prints holds it, the browser that opened
+it once keeps it in a cookie, and `gradus mcp` and a script send it in a
+header; `internal/settings` keeps the settings, what the model is called through and the
 language and the theme of the interface, in
 `settings.json` of the folder of courses, and gives a choice to the tutor
 from its next call, and `internal/language` the two languages of the
@@ -245,7 +249,8 @@ own that answers in the mockup's words and widgets, builds its route, opens
 lessons and checks them by a run, opens its lesson and proposes the finish,
 and a `docker` of its own that answers as a Docker in the state a screen
 draws and gives the board's workbench in place of the live IDE, which
-leaves what differs in `.screens/`. The design is in `docs/`, the work plan in
+leaves what differs in `.screens/`; its `token.mjs` brings gradus's token with
+a request and gives it to a browser. The design is in `docs/`, the work plan in
 `RUN.md`, the interface mockup the owner agreed in `draft/mockup/`.
 
 ## Read first
@@ -345,6 +350,10 @@ leaves what differs in `.screens/`. The design is in `docs/`, the work plan in
   or npm fetches at an exact version — `go install` or `go run` of
   `module@version`, `npm install` of `package@version` — needs no sha256 here:
   the Go checksum database and the registry's hash vouch for it.
+- **gradus's token is said in one place.** It is in its file and in the address
+  gradus prints at its start, given to a browser as its cookie, and in no other line, log, journal, answer,
+  argument of a process or environment of an engine (entry 46). A new route of
+  gradus's own is behind it, as every one is.
 - **No secrets in the repository.** A learner's API key comes from an
   environment variable gradus names, never from a committed file, and gradus
   passes it to its adapter explicitly; an engine is given none.

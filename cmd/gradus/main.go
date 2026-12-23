@@ -5,7 +5,8 @@
 // settings, kept in the folder of courses, or for one run by -provider: the learner's own Claude
 // Code by default, with -model or its own model, or their own Codex, asking for -model; or an API
 // — OpenAI-compatible or of Anthropic's messages — at -base-url, asking for -model, with the key
-// of GRADUS_API_KEY if the API needs one.
+// of GRADUS_API_KEY if the API needs one. The address it prints holds its token, without which it lets
+// nobody in: a browser that opened the address once keeps it.
 //
 // `gradus mcp -course DIR -call N -gradus URL` is gradus's MCP server of the tools of a call of the
 // model, over stdio, which an engine — Claude Code or Codex — starts by itself with the course, the
@@ -42,6 +43,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/provider/openai"
 	"github.com/RyazanovAlexander/gradus/internal/server"
 	"github.com/RyazanovAlexander/gradus/internal/settings"
+	"github.com/RyazanovAlexander/gradus/internal/token"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/kits"
 )
@@ -116,7 +118,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	defer log.SetOutput(log.Writer())
 	log.SetOutput(stderr)
 	port := flags.Int("port", server.DefaultPort, "the port on 127.0.0.1 to serve on; 0 takes a free one")
-	coursesFlag := flags.String("courses", "", "the folder of courses, made with the first course (default "+defaultCourses+" in the system's folder of the data of programs: $XDG_DATA_HOME or ~/.local/share on Linux and the other Unixes, ~/Library/Application Support on macOS, %LOCALAPPDATA% on Windows)")
+	coursesFlag := flags.String("courses", "", "the folder of courses, made if it is not there (default "+defaultCourses+" in the system's folder of the data of programs: $XDG_DATA_HOME or ~/.local/share on Linux and the other Unixes, ~/Library/Application Support on macOS, %LOCALAPPDATA% on Windows)")
 	flags.String(providerFlag, claudecode.Name, "what the model is called through: "+claudecode.Name+", the learner's own Claude Code; "+codex.Name+", the learner's own Codex, with -model; "+openai.Name+", an OpenAI-compatible API; or "+anthropic.Name+", an API of Anthropic's messages; the key of an API, if it needs one, is taken from "+api.KeyEnv)
 	flags.String(baseURLFlag, "", "where the API is (default "+openai.DefaultBaseURL+" for -provider "+openai.Name+", "+anthropic.DefaultBaseURL+" for "+anthropic.Name+"); Ollama's is http://localhost:11434/v1 for "+openai.Name+", http://localhost:11434 for "+anthropic.Name)
 	flags.String(modelFlag, "", "the model asked of the provider, by the provider's name of it; Claude Code's own without it")
@@ -197,7 +199,15 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		}
 		return exitError
 	}
-	_, _ = fmt.Fprintf(stdout, "gradus is at http://%s/ — Ctrl+C stops it.\n", listener.Addr())
+	// The address holds gradus's token, which lets in the browser that opens it, and no other user of the
+	// machine (DECISIONS.md, entry 46): it is printed here and written nowhere else.
+	entry, err := token.Load(dir, log.Printf)
+	if err != nil {
+		_ = listener.Close()
+		_, _ = fmt.Fprintf(stderr, "gradus: its token, which lets the learner's browser in, is not kept: %v\n", err)
+		return exitError
+	}
+	_, _ = fmt.Fprintf(stdout, "gradus is at http://%s/?%s=%s — Ctrl+C stops it.\n", listener.Addr(), token.Param, entry.Secret())
 	_, _ = fmt.Fprintf(stdout, "The courses are kept in %s.\n", dir)
 	_, _ = fmt.Fprintln(stdout, using)
 
@@ -238,7 +248,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	// listens on 127.0.0.1 alone.
 	own := url.URL{Scheme: "http", Host: listener.Addr().String()}
 	tu.Execute(ides, own.String())
-	err = server.Serve(ctx, listener, tu, env, ides, chooser)
+	err = server.Serve(ctx, listener, tu, env, ides, chooser, entry)
 	if err != nil {
 		// A server that failed stops gradus too: its calls are ended, and their ends written, before
 		// the process exits, which would leave an engine running in a group of its own. ctx is

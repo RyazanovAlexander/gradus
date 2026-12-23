@@ -93,7 +93,8 @@ check: ci-build ci-lint ci-test ci-vuln ci-licenses ci-web-licenses ci-web-lint 
 
 # gradus as the working tree has it, built by `go run` on a fresh build of the interface: nothing
 # is installed. It listens on 127.0.0.1 and not on the port of `just mockup`, so the two run side
-# by side; the editor forwards the port to the browser on the host. Ctrl+C stops it.
+# by side; the editor forwards the port to the browser on the host. Open the address it prints, which
+# holds its token (DECISIONS.md, entry 46); the browser keeps it. Ctrl+C stops it.
 # Run gradus on 127.0.0.1, port 8158 or -port N.
 [positional-arguments]
 run *args: build

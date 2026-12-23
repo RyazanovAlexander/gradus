@@ -18,7 +18,8 @@
 // reading only, builds the same tools here, and keeps what they do in its memory, which lives as
 // long as the call; its run asks gradus, at that address, to run the command in the course's
 // container (Remote). gradus alone writes the journal and keeps the containers. The address is
-// given by the arguments, since the engine starts the server with an environment of its own.
+// given by the arguments, since the engine starts the server with an environment of its own; the token
+// gradus asks for is in neither, but in its file, beside the course's folder (entry 46).
 package toolset
 
 import (
@@ -101,7 +102,7 @@ func (ex Execution) exec(folder string) workspace.Exec {
 			return ex.Run(ctx, id, workspace.RunInput{Command: argv, Dir: dir})
 		}
 	case ex.Gradus != "":
-		return Remote(ex.Gradus, id)
+		return Remote(ex.Gradus, folder)
 	}
 	return nil
 }
