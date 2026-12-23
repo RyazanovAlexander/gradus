@@ -33,7 +33,7 @@ func withDrafts(t *testing.T, model *fake.Provider) *draftChat {
 	t.Helper()
 	o := withOwnKit(t)
 	o.tu = newTutorOf(t, context.Background(), o.store, model, o.tu.Registry())
-	o.handler = Handler(o.tu, o.env, o.ide, testSettings())
+	o.handler = signedIn(o.tu, o.env, o.ide, testSettings())
 	created, err := o.store.Create("Haskell")
 	if err != nil {
 		t.Fatal(err)

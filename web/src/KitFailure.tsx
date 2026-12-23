@@ -9,10 +9,11 @@ import './theme.css';
 import './chat.css';
 import './ide.css';
 import './kitCard.css';
-import { type Entry, type IDEState, ServerError, type Started, TutorBusy } from './api';
+import { type Entry, type IDEState, ServerError, type Started } from './api';
 import { Output } from './Building';
 import { type Conversation, isGiven, type KitFailure, sameFailure, writesKits } from './conversation';
 import { useAction } from './environment';
+import { failureOf } from './failure';
 import { type Text, useText } from './i18n';
 import { failedOf } from './ide';
 
@@ -103,7 +104,7 @@ export function exampleFailureOf(kit: string, { version, example }: IDEState): F
 
 /** What is said of a failure that could not be given, in the words given. */
 export const giveFailedOf = (t: Text) => (error: unknown) =>
-    error instanceof TutorBusy ? t.kitFailure.busy : t.kitFailure.giveFailed;
+    failureOf(error, t, { busy: t.kitFailure.busy, failed: t.kitFailure.giveFailed });
 
 /** The learner's action that gives a failure: filled where it is the main one there. */
 export function GiveButton({

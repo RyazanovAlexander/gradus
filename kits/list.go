@@ -1,17 +1,13 @@
 package kits
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
-	"io"
 	"math"
 	"path/filepath"
 	"slices"
 	"strings"
 	"time"
-
-	"go.yaml.in/yaml/v3"
 )
 
 // List is what the model may run, and for how long at most, and the command of the kit's example:
@@ -27,11 +23,15 @@ type List struct {
 
 // Command is a command the model may run: the arguments it starts with, its program first, named
 // as the toolchain names it; the flags that may follow them, those that take a value ending in
-// "="; and whether paths may follow the flags.
+// "="; whether paths may follow the flags; and whether it only reads, checking nothing of a solution,
+// so that a verdict does not rest on a run of it (DECISIONS.md, entry 32). A command whose list does not
+// say so checks, as every command did before there was the word: its JSON leaves it out then, as the
+// card of a kit in an earlier journal does.
 type Command struct {
 	Run   []string `yaml:"run" json:"run"`
 	Flags []string `yaml:"flags" json:"flags"`
 	Paths bool     `yaml:"paths" json:"paths"`
+	Reads bool     `yaml:"reads" json:"reads,omitempty"`
 }
 
 // Said are the commands as the interface is given them, in JSON: each with its flags, [] for none.
@@ -60,15 +60,9 @@ const maxLimit = 4 * time.Minute
 // allow, or a second document after the list. A list of commands has a limit and an example; a list
 // of none has neither.
 func ReadList(raw []byte) (List, error) {
-	decoder := yaml.NewDecoder(bytes.NewReader(raw))
-	decoder.KnownFields(true)
 	var list List
-	if err := decoder.Decode(&list); err != nil {
+	if err := readYAML(raw, &list); err != nil {
 		return List{}, err
-	}
-	// One list, one document: a second after it would be dropped unread.
-	if err := decoder.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
-		return List{}, errors.New("the file holds more than one document")
 	}
 	if len(list.Commands) == 0 {
 		switch {
@@ -105,13 +99,7 @@ func ReadList(raw []byte) (List, error) {
 // it allows it. It allows the start of a command of the list, then its flags, then paths, if the
 // command takes them: each relative, inside the folder it runs in, no flag.
 func (l List) Allow(argv []string) error {
-	var command *Command
-	for i := range l.Commands {
-		if len(argv) >= len(l.Commands[i].Run) && slices.Equal(argv[:len(l.Commands[i].Run)], l.Commands[i].Run) {
-			command = &l.Commands[i]
-			break
-		}
-	}
+	command := l.find(argv)
 	if command == nil {
 		return fmt.Errorf("%q is not on the teacher's list: %s", argv, l)
 	}
@@ -135,6 +123,23 @@ func (l List) Allow(argv []string) error {
 		}
 	}
 	return nil
+}
+
+// find is the command of the list that argv, a list of arguments with its program first, starts with,
+// the first of them; nil if none is.
+func (l List) find(argv []string) *Command {
+	for i := range l.Commands {
+		if run := l.Commands[i].Run; len(argv) >= len(run) && slices.Equal(argv[:len(run)], run) {
+			return &l.Commands[i]
+		}
+	}
+	return nil
+}
+
+// Reads says whether argv, a command the list allows, only reads, as the list says of it.
+func (l List) Reads(argv []string) bool {
+	command := l.find(argv)
+	return command != nil && command.Reads
 }
 
 // allows says whether the command takes the flag as given: as it is on the list, or, for one that
@@ -165,6 +170,9 @@ func (l List) String() string {
 		}
 		if command.Paths {
 			b.WriteString(" and paths")
+		}
+		if command.Reads {
+			b.WriteString(", which only reads")
 		}
 	}
 	return b.String()

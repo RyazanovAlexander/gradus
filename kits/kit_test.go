@@ -103,13 +103,13 @@ func TestReadKit(t *testing.T) {
 		t.Errorf("the kit is %+v, want %+v", kit, want)
 	}
 	for name, test := range map[string]struct{ raw, why string }{
-		"unknown field":            {good + "version: 1.27\n", "field version not found"},
+		"unknown field":            {good + "version: 1.27\n", "there is no field version here"},
 		"no id":                    {"name: Go\n" + p + d, "id is missing or empty"},
 		"empty name":               {"id: go\nname: ''\n" + p + d, "name is missing or empty"},
 		"blank purpose in English": {"id: go\nname: Go\npurpose:\n  en: '  '\n  ru: п\n" + d, "purpose.en is missing or empty"},
 		"no purpose in Russian":    {"id: go\nname: Go\npurpose:\n  en: p\n" + d, "purpose.ru is missing or empty"},
-		"a purpose of one string":  {"id: go\nname: Go\npurpose: p\n" + d, "cannot unmarshal"},
-		"a purpose in German":      {"id: go\nname: Go\npurpose:\n  en: p\n  ru: п\n  de: p\n" + d, "field de not found"},
+		"a purpose of one string":  {"id: go\nname: Go\npurpose: p\n" + d, "is expected here"},
+		"a purpose in German":      {"id: go\nname: Go\npurpose:\n  en: p\n  ru: п\n  de: p\n" + d, "there is no field de here"},
 		"no description":           {"id: go\nname: Go\n" + p, "description.en is missing or empty"},
 		"no tutor":                 {"id: go\nname: Go\n" + p + o, "tutor is missing or empty"},
 		"a blank tutor":            {"id: go\nname: Go\n" + p + o + "tutor: ' '\n", "tutor is missing or empty"},
@@ -124,10 +124,10 @@ func TestReadKit(t *testing.T) {
 		"id of 65 characters":    {"id: " + strings.Repeat("a", 65) + "\nname: Go\n" + p + d, "64 at most"},
 		"name of two lines":      {"id: go\nname: \"Go\\nGo\"\n" + p + d, "name is more than one line"},
 		"purpose of two lines":   {"id: go\nname: Go\npurpose:\n  en: p\n  ru: |\n    п\n    р\n" + d, "purpose is more than one line"},
-		"a list for a name":      {"id: go\nname: [Go]\n" + p + d, "cannot unmarshal"},
+		"a list for a name":      {"id: go\nname: [Go]\n" + p + d, "is expected here"},
 		"no categories":          {kitWith(""), "categories is missing or empty"},
 		"no category":            {kitWith("categories: []\n"), "categories is missing or empty"},
-		"a category of a string": {kitWith("categories: languages\n"), "cannot unmarshal"},
+		"a category of a string": {kitWith("categories: languages\n"), "is expected here"},
 		"a category of no id":    {kitWith("categories:\n  - name: {en: L, ru: Я}\n"), `the category 1: the id ""`},
 		"a category of capitals": {kitWith("categories:\n  - id: Lang\n    name: {en: L, ru: Я}\n"), `the id "Lang" is not lowercase`},
 		"a category of no name":  {kitWith("categories:\n  - id: lang\n"), "the category lang: its name is missing"},
@@ -136,12 +136,12 @@ func TestReadKit(t *testing.T) {
 		"a category of two lines": {
 			kitWith("categories:\n  - id: lang\n    name: {en: \"L\\nM\", ru: Я}\n"), "the category lang: its name is missing, empty or more than one line",
 		},
-		"a category's unknown field": {kitWith("categories:\n  - id: lang\n    name: {en: L, ru: Я}\n    colour: red\n"), "field colour not found"},
+		"a category's unknown field": {kitWith("categories:\n  - id: lang\n    name: {en: L, ru: Я}\n    colour: red\n"), "there is no field colour here"},
 		"a category twice": {
 			kitWith("categories:\n  - id: lang\n    name: {en: L, ru: Я}\n  - id: lang\n    name: {en: M, ru: М}\n"), "the category lang is named twice",
 		},
-		"not yaml":              {"id: [\n", "yaml"},
-		"nothing":               {"", "EOF"},
+		"not yaml":              {"id: [\n", "a value was expected here"},
+		"nothing":               {"", "holds nothing"},
 		"two documents":         {good + "---\nid: rust\n", "more than one document"},
 		"a document of rubbish": {good + "---\n[\n", "more than one document"},
 	} {
@@ -169,11 +169,11 @@ func TestReadKitExamples(t *testing.T) {
 	for name, test := range map[string]struct{ raw, why string }{
 		"no examples":                {kit, "the field examples is missing or empty"},
 		"no example":                 {kit + "examples: []\n", "the field examples is missing or empty"},
-		"examples of a string":       {kit + "examples: Go\n", "cannot unmarshal"},
+		"examples of a string":       {kit + "examples: Go\n", "is expected here"},
 		"four examples":              {kit + three + example("{en: D, ru: Г}"), "the kit has 4 examples, more than 3"},
 		"a request in English alone": {kit + "examples:\n" + example("{en: R}"), "the example 1: its request is missing"},
 		"a request in Russian alone": {kit + "examples:\n" + example("{ru: З}"), "the example 1: its request is missing"},
-		"a request of a string":      {kit + "examples:\n" + example("R"), "cannot unmarshal"},
+		"a request of a string":      {kit + "examples:\n" + example("R"), "is expected here"},
 		"a request of two lines": {
 			kit + "examples:\n" + example("{en: \"R\\nS\", ru: З}"), "the example 1: its request is missing, empty or more than one line",
 		},
@@ -194,8 +194,8 @@ func TestReadKitExamples(t *testing.T) {
 				"  - title: {en: T, ru: Т}\n    level: {en: L, ru: У}\n    request: {en: R, ru: З}\n    topics: [{en: t, ru: т}, {en: u}]\n",
 			"the example 2: its topic 2 is missing",
 		},
-		"an unknown field": {kit + "examples:\n" + example("{en: R, ru: З}") + "    kit: go\n", "field kit not found"},
-		"a word in German": {kit + "examples:\n" + example("{en: R, ru: З, de: R}"), "field de not found"},
+		"an unknown field": {kit + "examples:\n" + example("{en: R, ru: З}") + "    kit: go\n", "there is no field kit here"},
+		"a word in German": {kit + "examples:\n" + example("{en: R, ru: З, de: R}"), "there is no field de here"},
 	} {
 		if _, err := ReadKit([]byte(test.raw)); err == nil || !strings.Contains(err.Error(), test.why) {
 			t.Errorf("%s: got %v, want %q", name, err, test.why)
@@ -242,8 +242,8 @@ func TestReadKitContainerAndBuild(t *testing.T) {
 	for name, test := range map[string]struct{ raw, why string }{
 		"a fact in one language":    {kit + "build:\n  time: {en: a minute}\n", "time of the build is in one language"},
 		"a fact of two lines":       {kit + "build:\n  time: {en: \"a\\nb\", ru: b}\n", "time of the build is more than one line"},
-		"an unknown fact":           {kit + "build:\n  price: {en: a, ru: b}\n", "field price not found"},
-		"an unknown part":           {kit + "container:\n  command: [sh]\n", "field command not found"},
+		"an unknown fact":           {kit + "build:\n  price: {en: a, ru: b}\n", "there is no field price here"},
+		"an unknown part":           {kit + "container:\n  command: [sh]\n", "there is no field command here"},
 		"an empty word of a relay":  {kit + "container:\n  relay: [node, '']\n", "an empty word"},
 		"code-server with no relay": {kit + "container:\n  codeServer: {settings: /a/settings.json}\n", "no relay"},
 		"settings not absolute":     {kit + "container:\n  relay: [r]\n  codeServer: {settings: a/settings.json}\n", "not absolute"},
@@ -319,9 +319,9 @@ func TestReadKitWiden(t *testing.T) {
 		"a capability of perf":    {kit + "container:\n  widen: [PERFMON]\n", "which gradus does not know"},
 		"tun beside perf alone":   {kit + "container:\n  widen: [perf, tun]\n", `"tun" without "namespaces"`},
 		"tun without namespaces":  {kit + "container:\n  widen: [tun]\n", `"tun" without "namespaces"`},
-		"a word, not a list":      {kit + "container:\n  widen: namespaces\n", "cannot unmarshal"},
+		"a word, not a list":      {kit + "container:\n  widen: namespaces\n", "is expected here"},
 		"a name of another case":  {kit + "container:\n  widen: [Namespaces]\n", "which gradus does not know"},
-		"a name with its setting": {kit + "container:\n  widen: [{namespaces: true}]\n", "cannot unmarshal"},
+		"a name with its setting": {kit + "container:\n  widen: [{namespaces: true}]\n", "is expected here"},
 	} {
 		if _, err := ReadKit([]byte(test.raw)); err == nil || !strings.Contains(err.Error(), test.why) {
 			t.Errorf("%s: got %v, want %q", name, err, test.why)
@@ -339,7 +339,7 @@ func TestReadKitCI(t *testing.T) {
 		}
 	}
 	for name, raw := range map[string]string{"a word": kit + "ci: local\n", "a list": kit + "ci: [false]\n"} {
-		if _, err := ReadKit([]byte(raw)); err == nil || !strings.Contains(err.Error(), "cannot unmarshal") {
+		if _, err := ReadKit([]byte(raw)); err == nil || !strings.Contains(err.Error(), "is expected here") {
 			t.Errorf("%s: got %v", name, err)
 		}
 	}

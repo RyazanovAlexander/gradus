@@ -23,6 +23,10 @@ type Builders struct {
 	mu    sync.Mutex
 	byKit map[string]*kitBuilders
 	ready func(kit kits.Kit, anew bool) func()
+
+	// tidying holds one tidy at a time, and told are the lost kits it has told of, as inDocker names them.
+	tidying sync.Mutex
+	told    map[string]bool
 }
 
 // kitBuilders are the builders of the versions of one kit, by the hash of what the image is built from.
@@ -40,7 +44,7 @@ type versionBuilder struct {
 // NewBuilders are the builders of the images of the kits for the uid and gid of cfg, whose kit is that
 // of each request, and whose builds end when ctx does.
 func NewBuilders(ctx context.Context, cfg Config) *Builders {
-	return &Builders{ctx: ctx, cfg: cfg, logf: log.Printf, byKit: map[string]*kitBuilders{}}
+	return &Builders{ctx: ctx, cfg: cfg, logf: log.Printf, byKit: map[string]*kitBuilders{}, told: map[string]bool{}}
 }
 
 // Ready has ready called each time the image of a kit is there after a build was asked for: anew, built
@@ -94,6 +98,7 @@ func (bs *Builders) of(kit kits.Kit) *versionBuilder {
 	cfg.Kit = kit
 	b := &versionBuilder{Builder: newVersionBuilder(bs.ctx, cfg, each.shared)}
 	b.ready = bs.ready
+	b.tidy = bs.tidy
 	each.byVersion[version] = b
 	each.shared.ask(b.Builder)
 	return b

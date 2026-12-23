@@ -65,9 +65,14 @@ func TestTheRoutesPartNamesTheToolsOfTheLesson(t *testing.T) {
 }
 
 // The limits of a call the teacher's part tells the model are those of its providers (entry 27):
-// the fewest turns of an engine or an API's loop, and the calls of tools Codex allows. A limit
-// changed in code and not in the prompt would have the model plan a lesson that is stopped.
+// one number for all, the turns of an engine or of an API's loop and the calls of tools Codex allows. A
+// limit changed in code and not in the prompt would have the model plan a lesson that is stopped.
 func TestTheRoutesPartSaysTheLimitsOfACall(t *testing.T) {
+	for name, limit := range map[string]int{claudecode.Name: claudecode.DefaultMaxTurns, codex.Name: codex.DefaultMaxCalls} {
+		if limit != api.MaxTurns {
+			t.Errorf("the limit of %s is %d, that of the API %d: want one for all", name, limit, api.MaxTurns)
+		}
+	}
 	limit := fmt.Sprintf("at most %d turns and %d calls of tools", min(api.MaxTurns, claudecode.DefaultMaxTurns), codex.DefaultMaxCalls)
 	if !strings.Contains(strings.Join(strings.Fields(teacher.Route), " "), limit) {
 		t.Errorf("the teacher's part for the route does not say %q", limit)
@@ -126,17 +131,18 @@ func TestTheRoutesPartSaysTheFinish(t *testing.T) {
 
 // The teacher's part for the route says what the tutor's writes in the lesson's folder are, as
 // facts (DECISIONS.md, entry 38): the files the learner hands in hold them, gradus does not tell
-// who wrote a file, write_file replaces what the file holds when it writes, the IDE saves the
-// learner's edits where read_file reads them, and a path in the tutor's words shows the file in
-// the IDE (entry 35).
+// who wrote a file, write_file replaces a file only as the tutor last saw it, the IDE saves the
+// learner's edits where read_file reads them, a path in the tutor's words shows the file in the IDE
+// (entry 35), and the IDE's settings are the kit's, not a folder's (entry 35).
 func TestTheRoutesPartSaysWhatTheTutorWrites(t *testing.T) {
 	route := strings.Join(strings.Fields(teacher.Route), " ")
 	for _, want := range []string{
 		"whatever you wrote in it among them; gradus does not tell who wrote a file",
-		"replaces what the file holds when it writes: edits the learner saved after you read it among them",
+		"is replaced while it holds what you last saw in it", "one changed since, by the learner or by a run, stays as it is, and `read_file` gives it as it is now, a long file in pages",
 		"The IDE saves the learner's edits about a second after they type them",
 		"where `read_file` reads them",
 		"is a link that shows that file in the IDE",
+		"a `.vscode/` of the workspace has no effect",
 	} {
 		if !strings.Contains(route, want) {
 			t.Errorf("the teacher's part for the route does not say %q", want)

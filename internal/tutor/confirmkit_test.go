@@ -316,6 +316,7 @@ func TestAConfirmationWhoseEntryIsNotWritten(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The journal is opened anew by a store of its own, and cannot be written.
+	s.tu.store.Close()
 	s.tu.store = course.NewStore(s.tu.store.Dir())
 	if os.Geteuid() == 0 {
 		t.Skip("root writes a file no one may write")
@@ -432,7 +433,7 @@ func TestTheAdviceOfACallThatWroteADraft(t *testing.T) {
 	for _, c := range []struct {
 		use  provider.ToolUse
 		want string
-	}{{write, "the draft of the kit stays"}, {refused, "more briefly"}} {
+	}{{write, "the draft of the kit stays"}, {refused, "what the call did is in the course"}} {
 		tu, _, l := newTutor(t, &fake.Provider{RunTools: true, Events: []provider.Event{c.use}, Err: provider.ErrTimeout})
 		created, err := tu.Create("Haskell")
 		if err != nil {

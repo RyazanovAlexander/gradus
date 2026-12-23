@@ -83,7 +83,7 @@ func (n Note) size() int {
 }
 
 // Memory is the notes of a course, in the order they were set, a key set again last. It is safe to
-// use from several goroutines: the tools of one call may be run at once.
+// use from several goroutines.
 type Memory struct {
 	mu    sync.Mutex
 	notes []Note

@@ -527,10 +527,12 @@ func TestALineCutOffIsSetAsideAndIsNoTurn(t *testing.T) {
 	p := &fake.Provider{Events: answer}
 	tu, _, _ := newTutor(t, p)
 	// The course was made by gradus before it stopped, while it wrote the call started.
-	created, err := course.NewStore(tu.Store().Dir()).Create("Go")
+	before := course.NewStore(tu.Store().Dir())
+	created, err := before.Create("Go")
 	if err != nil {
 		t.Fatal(err)
 	}
+	before.Close()
 	file, err := os.OpenFile(course.JournalPath(tu.Store().Folder(created.ID)), os.O_WRONLY|os.O_APPEND, 0)
 	if err != nil {
 		t.Fatal(err)

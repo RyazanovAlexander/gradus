@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -174,8 +175,7 @@ type changed struct {
 
 // Graph is the route of a course: its nodes in the order they were added, every key ever given, so
 // that none is given twice, and the calls of change_route of the journal it was read from that it
-// applied, by their seq. It is safe to use from several goroutines: the tools of one call may be
-// run at once.
+// applied, by their seq. It is safe to use from several goroutines.
 type Graph struct {
 	mu      sync.Mutex
 	nodes   []Node
@@ -194,34 +194,65 @@ func New() *Graph {
 // whose input no longer meets its schema is not shown (entry 29), and the changes after it are
 // applied to the route as it is. An entry of a call or a result whose data cannot be read fails it.
 func Read(entries []journal.Entry) (*Graph, error) {
-	g := New()
-	calls := map[int64]json.RawMessage{}
+	r := NewReader()
 	for _, entry := range entries {
-		switch entry.Type {
-		case widget.TypeTool:
-			var data widget.ToolCall
-			if err := decode(entry, &data); err != nil {
-				return nil, err
-			}
-			if data.Name == Name {
-				calls[entry.Seq] = data.Input
-			}
-		case widget.TypeResult:
-			var data widget.Result
-			if err := decode(entry, &data); err != nil {
-				return nil, err
-			}
-			input, ok := calls[data.Tool]
-			delete(calls, data.Tool)
-			if !ok || data.Failed {
-				continue
-			}
-			if _, err := g.Change(input); err == nil {
-				g.applied[data.Tool] = true
-			}
+		if err := r.Add(entry); err != nil {
+			return nil, err
 		}
 	}
-	return g, nil
+	return r.Graph(), nil
+}
+
+// Reader reads the route entry by entry, as Read reads a journal whole, for the route as the journal
+// left it at several points of it: one walk of the journal gives them all.
+type Reader struct {
+	graph *Graph
+	// calls are the inputs of the calls of change_route whose results are not read yet.
+	calls map[int64]json.RawMessage
+}
+
+// NewReader is a reader before the first entry of a journal.
+func NewReader() *Reader {
+	return &Reader{graph: New(), calls: map[int64]json.RawMessage{}}
+}
+
+// Add reads the next entry of the journal. After an error the reader is not used again.
+func (r *Reader) Add(entry journal.Entry) error {
+	switch entry.Type {
+	case widget.TypeTool:
+		var data widget.ToolCall
+		if err := decode(entry, &data); err != nil {
+			return err
+		}
+		if data.Name == Name {
+			r.calls[entry.Seq] = data.Input
+		}
+	case widget.TypeResult:
+		var data widget.Result
+		if err := decode(entry, &data); err != nil {
+			return err
+		}
+		input, ok := r.calls[data.Tool]
+		delete(r.calls, data.Tool)
+		if !ok || data.Failed {
+			return nil
+		}
+		if _, err := r.graph.Change(input); err == nil {
+			r.graph.applied[data.Tool] = true
+		}
+	}
+	return nil
+}
+
+// Graph is the route as the entries read so far leave it, a copy of its own: the entries read after
+// it do not change it.
+func (r *Reader) Graph() *Graph {
+	return &Graph{nodes: clone(r.graph.nodes), given: maps.Clone(r.graph.given), applied: maps.Clone(r.graph.applied)}
+}
+
+// Applied is Graph.Applied of the route as the entries read so far leave it.
+func (r *Reader) Applied(seq int64) bool {
+	return r.graph.Applied(seq)
 }
 
 func decode(entry journal.Entry, data any) error {
@@ -528,7 +559,7 @@ func (g *Graph) Say(current string, verdicts map[string]Verdict) string {
 	b.WriteString("The route of the course, as it stands: one node on each line, as JSON — its key, its title, " +
 		"the nodes it builds on (after), whether it is a large topic (area), the node it was added from (from), " +
 		"whether the learner's words cover it (said), the last verdict on a lesson of it (verdict: whether the " +
-		"solution was right, passed, its mark, executed when it rests on runs, judged when on none, and when it was " +
+		"solution was right, passed, its mark, executed when it rests on a run that checks, judged when on none, and when it was " +
 		"given, at), and whether it is the node of the open lesson (current). " +
 		"The finish is the confirmed goal, which every node no other builds on leads to.\n")
 	// One node a line, <, > and & as they are: the model reads the titles, not a page.

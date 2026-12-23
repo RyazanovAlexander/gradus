@@ -161,8 +161,12 @@ export type KitTile = {
  */
 export type KitList = { kits: KitTile[]; fault?: string; marksFault?: string };
 
-/** A command the tutor may run, as a kit gives it: its words, the flags that may follow them, and whether paths may. */
-export type KitCommand = { run: string[]; flags: string[]; paths: boolean };
+/**
+ * A command the tutor may run, as a kit gives it: its words, the flags that may follow them, whether paths
+ * may, and whether it only reads, checking nothing, which one that checks does not say, nor the card of a
+ * kit in an earlier journal.
+ */
+export type KitCommand = { run: string[]; flags: string[]; paths: boolean; reads?: boolean };
 
 /**
  * The description of a kit's environment, the kit's own (DECISIONS.md, entry 41): Markdown, whose
@@ -593,8 +597,13 @@ function isKitCommand(value: unknown): value is KitCommand {
     if (typeof value !== 'object' || value === null) {
         return false;
     }
-    const { run, flags, paths } = value as Record<string, unknown>;
-    return isStrings(run) && isStrings(flags) && typeof paths === 'boolean';
+    const { run, flags, paths, reads } = value as Record<string, unknown>;
+    return (
+        isStrings(run) &&
+        isStrings(flags) &&
+        typeof paths === 'boolean' &&
+        (reads === undefined || typeof reads === 'boolean')
+    );
 }
 
 /**
@@ -807,7 +816,9 @@ function isLesson(value: unknown): value is OpenLesson {
  * learner's own alone, `example` is there in the state of its environment, its image built and its example
  * run, and beside a container of a course that crashed, of which `ran` says that its web interface had
  * answered: it fell later; and `previous`, beside a build that failed, is the
- * version that can be put back and used at once.
+ * version that can be put back and used at once. `cause` is why a container did not start, where gradus knows
+ * it: `profile`, Docker does not see the file it is to read the container's profile of seccomp from (entry 44);
+ * and what the `unsupported` in Docker's place is: `podman`, or a `rootless` Docker (entry 35).
  */
 export type IDEState = {
     state: string;
@@ -818,7 +829,9 @@ export type IDEState = {
     output?: string[];
     exitCode?: number;
     error?: string;
+    cause?: 'profile' | 'podman' | 'rootless';
     ran?: boolean;
+    lacks?: Limit[];
     address?: string;
     kit?: string;
     interface?: 'code-server' | 'web';
@@ -829,6 +842,16 @@ export type IDEState = {
     example?: ExampleState;
     previous?: { hash: string; standing: 'ready' };
 };
+
+/**
+ * A limit Docker on this machine cannot hold for a container of a course (DECISIONS.md, entry 44): with no
+ * limit of memory, or of its processes, none is started; with none of swap one starts and runs.
+ */
+export type Limit = 'memory' | 'pids' | 'swap';
+
+function isLimit(value: unknown): value is Limit {
+    return value === 'memory' || value === 'pids' || value === 'swap';
+}
 
 /**
  * The example of a kit of the learner's own as gradus runs it (DECISIONS.md, entry 45): under way, or how it
@@ -894,7 +917,9 @@ function isIDEState(value: unknown): value is IDEState {
         output,
         exitCode,
         error,
+        cause,
         ran,
+        lacks,
         address,
         kit,
         interface: iface,
@@ -914,7 +939,9 @@ function isIDEState(value: unknown): value is IDEState {
         (output === undefined || isStrings(output)) &&
         (exitCode === undefined || typeof exitCode === 'number') &&
         (error === undefined || typeof error === 'string') &&
+        (cause === undefined || cause === 'profile' || cause === 'podman' || cause === 'rootless') &&
         (ran === undefined || typeof ran === 'boolean') &&
+        (lacks === undefined || (Array.isArray(lacks) && lacks.every(isLimit))) &&
         (address === undefined || typeof address === 'string') &&
         (kit === undefined || typeof kit === 'string') &&
         (iface === undefined || iface === 'code-server' || iface === 'web') &&
@@ -1068,12 +1095,18 @@ function postEmpty(path: string): Promise<Response> {
     return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
 }
 
-/** What the server refused or failed with: Missing for a 404, else its status and, for a refusal it names, why. */
+/**
+ * What the server refused or failed with: Missing for a 404, CourseElsewhere for a course another gradus is
+ * using, else its status and, for a refusal it names, why.
+ */
 function refusalOf(response: Response, body: unknown, Missing: new (message: string) => Error): Error {
     const { error, why } = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>;
     const said = typeof error === 'string' && error !== '' ? error : `the server answered ${response.status}`;
-    return response.status === 404
-        ? new Missing(said)
+    if (response.status === 404) {
+        return new Missing(said);
+    }
+    return why === elsewhere
+        ? new CourseElsewhere(response.status, said)
         : new ServerError(response.status, said, typeof why === 'string' ? why : '');
 }
 
@@ -1114,6 +1147,15 @@ function isNode(value: unknown): value is RouteNode {
  * is replaced or confirmed already.
  */
 export class TutorBusy extends ServerError {}
+
+/**
+ * The server refused, 409, and changed nothing: another gradus over the same folder of courses is using
+ * the course (DECISIONS.md, entry 30). It has no `why`, which names what became of a proposal or a kit.
+ */
+export class CourseElsewhere extends ServerError {}
+
+/** The word the server names that refusal by. */
+const elsewhere = 'elsewhere';
 
 /** Who wrote an entry of the journal (DECISIONS.md, entry 30). */
 export type Author = 'learner' | 'model' | 'gradus';
@@ -1253,12 +1295,7 @@ export async function deleteCourse(id: string): Promise<void> {
         return;
     }
     const answer: unknown = await response.json().catch(() => null);
-    const said = typeof answer === 'object' && answer !== null && 'error' in answer ? String(answer.error) : '';
-    const message = said || `the server answered ${response.status}`;
-    if (response.status === 404) {
-        throw new CourseNotFound(message);
-    }
-    throw new ServerError(response.status, message);
+    throw refusalOf(response, answer, CourseNotFound);
 }
 
 /** Posts the body as JSON to the course's path and returns the entry the server wrote. */
@@ -1279,7 +1316,9 @@ async function post(id: string, path: string, body: unknown): Promise<Entry> {
         throw new CourseNotFound(message);
     }
     if (response.status === 409) {
-        throw new TutorBusy(response.status, message, why);
+        throw why === elsewhere
+            ? new CourseElsewhere(response.status, message)
+            : new TutorBusy(response.status, message, why);
     }
     throw new ServerError(response.status, message);
 }

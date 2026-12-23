@@ -93,7 +93,8 @@ check: ci-build ci-lint ci-test ci-vuln ci-licenses ci-web-licenses ci-web-lint 
 
 # gradus as the working tree has it, built by `go run` on a fresh build of the interface: nothing
 # is installed. It listens on 127.0.0.1 and not on the port of `just mockup`, so the two run side
-# by side; the editor forwards the port to the browser on the host. Ctrl+C stops it.
+# by side; the editor forwards the port to the browser on the host. Open the address it prints, which
+# holds its token (DECISIONS.md, entry 46); the browser keeps it. Ctrl+C stops it.
 # Run gradus on 127.0.0.1, port 8158 or -port N.
 [positional-arguments]
 run *args: build
@@ -107,6 +108,53 @@ run *args: build
 [positional-arguments]
 proxy *args:
     go run ./tools/hostlog "$@"
+
+# The check by hand of the profile of seccomp gradus embeds (DECISIONS.md, entry 44), which says too
+# how it is raised: github.com/moby/profiles is asked for its latest commit and for the profile at it,
+# each a few times, should the network fail. Exits with 0 where the two are the same file, with 1 where
+# they differ, naming the rule of each call that is in one alone, and with 2 where it could not ask. It
+# is not a check of `just check`: a commit of others would fail it.
+# Compare the profile of seccomp gradus embeds with the latest one of Docker's.
+docker-profile:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export LC_ALL=C
+    ours=internal/container/seccomp/default.json
+    name="github.com/moby/profiles seccomp/default.json"
+    if ! command -v jq > /dev/null; then
+        echo "docker-profile: there is no jq here: run it in the dev container." >&2
+        exit 2
+    fi
+    folder="$(mktemp -d)"
+    trap 'rm -rf "$folder"' EXIT
+    ask() {
+        curl -fsSL --user-agent curl --connect-timeout 10 --max-time 60 --retry 8 --retry-delay 2 --retry-all-errors "$@" 2> "$folder/said" && return
+        cat "$folder/said" >&2
+        echo "docker-profile: could not ask GitHub for the latest profile: nothing was compared." >&2
+        exit 2
+    }
+    pinned="$(jq -er --arg name "$name" '.embedded[] | select(.name == $name) | .version' licenses.json)"
+    ask -H "Accept: application/vnd.github.sha" -o "$folder/commit" https://api.github.com/repos/moby/profiles/commits/HEAD
+    latest="$(cat "$folder/commit")"
+    ask -o "$folder/latest.json" "https://raw.githubusercontent.com/moby/profiles/$latest/seccomp/default.json"
+    echo "gradus's: moby/profiles at $pinned"
+    echo "latest:   moby/profiles at $latest"
+    if cmp -s "$ours" "$folder/latest.json"; then
+        echo "The profile is the same file: there is nothing to raise."
+        exit 0
+    fi
+    # A line for each call of each rule, with the rest of its rule, and one for each other field.
+    lines='(del(.syscalls) | to_entries[] | "\(.key) \(.value | tojson)"),
+        (.syscalls[] | . as $rule | .names[] | "\(.) \($rule | del(.names, .comment) | tojson)")'
+    jq -r "$lines" "$ours" | sort > "$folder/ours"
+    jq -r "$lines" "$folder/latest.json" | sort > "$folder/theirs"
+    comm -23 "$folder/ours" "$folder/theirs" | sed 's/^/only in gradus: /'
+    comm -13 "$folder/ours" "$folder/theirs" | sed 's/^/only in Docker: /'
+    if cmp -s "$folder/ours" "$folder/theirs"; then
+        echo "The rules of every call are the same: the files differ in their order, their comments or their form."
+    fi
+    echo "The profile differs from Docker's latest. DECISIONS.md, entry 44, \"How the profile is raised\", says how to raise it."
+    exit 1
 
 # The packages already in node_modules/ are taken as they are: `npm ci` runs only where there are
 # none, so a run of gradus neither needs the network nor reinstalls them. ci-build always installs.
@@ -342,8 +390,8 @@ mockup-test:
 # the courses, the course's chat, the course's page, the lesson with its IDE and each state of the
 # IDE, the finish, the kits and the page of a kit, and the settings — against draft/mockup/Start.dc.html,
 # Courses.dc.html, CourseList.dc.html, Main.dc.html, CourseHome.dc.html, Lesson.dc.html and the
-# boards of its states, LessonNoDocker, LessonNoAccess, LessonNoImage, LessonBuilding,
-# LessonBuildFailed, LessonStarting and LessonFallen, and of its kit that waits to be confirmed,
+# boards of its states, LessonNoDocker, LessonNoAccess, LessonPodman, LessonNoLimits,
+# LessonNoSwapLimit, LessonNoImage, LessonBuilding, LessonBuildFailed, LessonStarting and LessonFallen, and of its kit that waits to be confirmed,
 # LessonKitWaits and LessonKitLives, and that failed, LessonKitFailed and LessonKitFallen,
 # FinishChat.dc.html, FinishHome.dc.html and FinishList.dc.html, Kits.dc.html, KitsOwn.dc.html,
 # Kit.dc.html, KitOwn.dc.html and KitOwnFailed.dc.html, the dialog that deletes a kit with the sheet of
@@ -382,8 +430,9 @@ ci-web-mockup:
 # kit's example passing its command there. Then the kits whose folder differs from that of main
 # where this branch left it, a file not yet added among them, by GRADUS_KITS: each image built, its
 # container started and its example passed, a kit of ci: false too, which CI does not build and its
-# author checks here. Neither run names a kit. BuildKit keeps its cache, so a build here after the
-# first takes seconds; the first pulls each base and downloads everything, a minute or two for the
+# author checks here. A kit main has and the branch has not, taken out or renamed, fails the recipe
+# until kits/retired.go holds its id. Neither run names a kit. BuildKit keeps its cache, so a build
+# here after the first takes seconds; the first pulls each base and downloads everything, a minute or two for the
 # Go kit, more for others, and hours for one of ci: false, for which the second run waits four.
 # The tests have the build tag docker, which ci-test leaves out. Without a Docker that answers they
 # cannot run, and the recipe fails, saying so, rather than passing with nothing built. One package
@@ -404,8 +453,13 @@ ci-image:
     fi
     changed=()
     while IFS= read -r kit; do
-        [[ -f "kits/${kit}/kit.yaml" ]] && changed+=("$kit")
-    done < <({ git diff --name-only "$base" -- kits/; git ls-files --others --exclude-standard -- kits/; } |
+        if [[ -f "kits/${kit}/kit.yaml" ]]; then
+            changed+=("$kit")
+        elif git cat-file -e "${base}:kits/${kit}/kit.yaml" 2> /dev/null && ! grep -qF "\"${kit}\"" kits/retired.go; then
+            echo "ci-image: the kit ${kit} of main is not in kits/ any more: write its id into Retired of kits/retired.go, so that its image and the volume of its cache leave the learner's disk." >&2
+            exit 1
+        fi
+    done < <({ git diff --name-only --no-renames "$base" -- kits/; git ls-files --others --exclude-standard -- kits/; } |
         sed -n 's|^kits/\([a-z][a-z0-9-]*\)/.*|\1|p' | sort -u)
     unset GRADUS_KITS
     go test -tags docker -count=1 -p 1 -timeout 30m ./internal/docker/... ./internal/image/... ./internal/container/...

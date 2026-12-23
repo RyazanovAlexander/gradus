@@ -218,8 +218,9 @@ The agent loop is the only place where the model runs.
   drawn by their Markdown, with TanStack Markdown, with no picture by its
   address and with HTML as text, their blocks of code highlighted, in the
   language each names, in the colours of the lesson's IDE and each with an
-  action that copies it, and a block of SVG drawn as the picture it holds,
-  an image that loads nothing (entry 24); the learner's are text.
+  action that copies it, a block of SVG drawn as the picture it holds,
+  an image that loads nothing, and their formulas in LaTeX drawn, by Temml
+  into MathML (entry 24); the learner's are text.
 - **The course's page** (entry 32 of the decision log): a course with a
   route opens it. It shows the goal, the lesson to continue with
   «Продолжить урок», and the route: the whole graph to the finish, the far
@@ -261,7 +262,9 @@ The agent loop is the only place where the model runs.
   open asks the LLM for one first. Until the IDE runs, and once it has
   fallen, a card of its state takes its place, with the chat working beside
   it, so that the lesson's page opens without the IDE: Docker missing or out
-  of the learner's reach, with «Проверить снова»; the image not built — what
+  of the learner's reach, Podman or a rootless Docker in its place (entry
+  35), or a Docker not able to hold the container's limits of
+  memory and processes (entry 44), with «Проверить снова»; the image not built — what
   the course's environment is, how long its build takes, how much it
   downloads and from where —, with «Собрать среду», the learner's action and
   the only way the image is built; the image building, its step, its time
@@ -330,7 +333,8 @@ The agent loop is the only place where the model runs.
   runs in a container of the course, which holds it and the subject's
   toolchain and nothing of gradus or of an engine, with no network, as the
   learner's uid, with `workspace/` and gradus's cache mounted and nothing of
-  the learner's home. gradus serves it under `/ide/{id}/` of an origin of
+  the learner's home. gradus serves it under `/ide/{id}/{key}/`, by
+  a key of the course's own that only gradus's pages are given (entry 46), of an origin of
   the course's own, `http://<id>.localhost` on its one port, where nothing
   else is, through `docker exec` to code-server's socket in the container,
   and checks `Host` and, on an upgrade to a WebSocket, `Origin`: to
@@ -354,7 +358,11 @@ The agent loop is the only place where the model runs.
 
 - **HTTP server and session**: serves the interface, receives the learner's
   messages, widgets and button presses,
-  streams updates over SSE, renders the state files. A course's stream
+  streams updates over SSE, renders the state files. It listens on 127.0.0.1
+  and answers only who brings its token, which the learner opens once in the
+  address gradus prints and the browser keeps in a cookie; without it a page
+  says what to open, and the API is 401 (entry 46). The origin of a course's
+  IDE does not ask for it yet. A course's stream
   gives the entries of its journal, the call under way when the page came,
   the pieces of the message the model is writing and the share of the
   subscription; a call's end holds the tokens it took, as the provider
@@ -364,9 +372,9 @@ The agent loop is the only place where the model runs.
   of the decision log).
 - **Agent loop**: a tool-use loop that runs until a verdict is reached. A "check"
   is a short agent run with tools, not a single API request. With an API
-  adapter the loop is gradus's own, of 8 turns at most; an engine runs its
-  own loop, bounded by gradus to 8 turns, or, for Codex, which has no limit
-  of turns, to 8 calls of tools; either has 5 minutes a call (entry 27 of the
+  adapter the loop is gradus's own, of 12 turns at most; an engine runs its
+  own loop, bounded by gradus to 12 turns, or, for Codex, which has no limit
+  of turns, to 12 calls of tools; either has 5 minutes a call (entry 27 of the
   decision log).
 - **LLM client**: gradus's own `Provider` interface (entry 27). Behind it, an
   engine — the learner's Claude Code by default, or the learner's Codex —
@@ -374,7 +382,8 @@ The agent loop is the only place where the model runs.
   it reaches through gradus's MCP server — gradus itself, which the engine
   starts as `gradus mcp -course DIR -call N` over stdio, with the course's
   folder and the call, whose journal up to the call's start
-  it reads for the state its tools check (entry 32); or an API adapter on
+  it reads for the state its tools check (entry 32), and which
+  runs their calls one at a time, in the order they came; or an API adapter on
   `net/http`, for the OpenAI-compatible format (OpenAI, OpenRouter, Ollama,
   llama.cpp) or Anthropic's messages. The learner chooses on the page of
   the settings, kept in `settings.json` of the folder of courses, or for one
@@ -435,7 +444,9 @@ The agent loop is the only place where the model runs.
   `no-new-privileges`, a read-only root, only `workspace/`, gradus's cache
   and its own temporary folders writable, nothing of the learner's home
   (entry 35 of the decision log), at most 4,096 processes and three
-  quarters of the memory Docker has, with no swap (entry 44). A kit
+  quarters of the memory Docker has, with no swap (entry 44) — on a
+  Docker that cannot hold the limit of processes or of memory no container
+  starts, and one that cannot hold that of swap is said over the IDE —. A kit
   widens it only by a name of gradus's short list in its `kit.yaml`
   (entry 44) — user namespaces of the learner's own, where a network of
   their own is theirs, the randomization of a process's addresses
@@ -445,9 +456,13 @@ The agent loop is the only place where the model runs.
   names more, and a TUN device —, never by a capability or a network; the
   kit's page and the card of its build say so in gradus's words. `write_file` refuses paths under
   `.vscode/` and files `*.code-workspace`, which the IDE reads and may act
-  on. A command starts the course's container if it does not run, and holds
+  on, and the container of a kit of code-server has an empty folder,
+  read-only, over the workspace's `.vscode/`, whatever wrote it, since its
+  settings start programs by themselves (entry 35, "The settings of a
+  folder"). A command starts the course's container if it does not run, and holds
   it while it runs, as an open page does; with no container to run in — no
-  Docker, the image not built, a container that crashed — `run` refuses,
+  Docker, or one that cannot limit it, the image not built, a container that
+  crashed — `run` refuses,
   saying why. In an API's loop `run` reaches the container in gradus itself;
   in `gradus mcp`, which an engine starts, it asks gradus's own API,
   `/api/courses/{id}/run`, which checks the command again. The list names
@@ -455,7 +470,9 @@ The agent loop is the only place where the model runs.
   program is the container's toolchain. The allowlist alone would not hold:
   `go test` runs the code the model wrote. `write_file` writes only in the
   folder of the lesson open when it writes — one the same call may have
-  opened —, and with none open it writes nothing; `start_lesson` makes a
+  opened —, and with none open it writes nothing; it replaces a file only
+  while the file is as the tutor last saw it, so the learner's edits since
+  then stay, and `read_file` gives a long file in pages (entry 38); `start_lesson` makes a
   new folder, never one that holds or lies inside an earlier lesson's.
   This is a safety boundary, not a pedagogical one. The chat has none of
   them.
@@ -537,7 +554,8 @@ The agent loop is the only place where the model runs.
   - `prompt.md` — the subject's part of the prompt, added after `route.md`
     once the goal is confirmed;
   - `teacher.yaml` — what the model may run, with its limit of time
-    (entries 14 and 35), and the command of the example; it may hold no
+    (entries 14 and 35), which of the commands only read, checking nothing
+    (entry 32), and the command of the example; it may hold no
     command, and then no limit and no example, and a course of the kit has
     no `run`;
   - `image/` — the image of the kit's container, wholly the kit's: its
@@ -588,7 +606,10 @@ The agent loop is the only place where the model runs.
   after a build that ended well, the removal of the kit's images of
   earlier versions for the uid, of those of no kit and of the volume of the
   cache of one uid, by their tags, an image a container was made of kept,
-  said in gradus's log.
+  said in gradus's log; and of those, with the volumes of their caches, of
+  the kits the binary once had, by their ids in `kits/retired.go`, while
+  what Docker holds of a kit of the learner's own whose folder is gone is
+  only named in the log, with the commands that remove it.
 - **The learner's own kits** (entry 45; **built today**: the registry, which
   reads them each time the kits are asked for, by the bounds of entry 45,
   and holds each with its hash or the reason it cannot be read; the
@@ -641,7 +662,8 @@ The agent loop is the only place where the model runs.
   of programs — `~/.local/share` or `$XDG_DATA_HOME` on Linux,
   `~/Library/Application Support` on macOS, `%LOCALAPPDATA%` on Windows
   (entry 30) — or the one the flag `-courses` names, with `settings.json`, the learner's settings — the model, the
-  language and the theme of the interface (entries 24 and 27) —, and in it
+  language and the theme of the interface (entries 24 and 27) —, `token`, gradus's
+  token, readable by the learner alone (entry 46), and in it
   one folder for each course, named by the time it was
   created, `2026-12-08-153012-k7f2` (entries 28 and 30 of the decision log),
   which holds:
@@ -688,7 +710,9 @@ The agent loop is the only place where the model runs.
   model can later re-evaluate the whole history, which makes today's LLM
   mistakes reversible. A last line cut off by a crash is set aside, never
   cut away: gradus ends it and appends an entry of its own that names it
-  (entry 30). «Удалить» erases a course's folder whole, with its journal,
+  (entry 30). One gradus at a time writes into a course: its first action
+  there takes the course until it ends, and another over the same folder of
+  courses only reads it (entry 30). «Удалить» erases a course's folder whole, with its journal,
   after the learner confirms it: the end of the course, not an edit of its
   journal (entry 37).
 - **The graph is a projection of the journal** (entry 32). The model does not
@@ -708,8 +732,9 @@ The agent loop is the only place where the model runs.
   (entry 40).
 - **Each verdict records how it was reached**: `executed` (tests or commands
   ran) or `judged` (the model assessed the text). The mark is gradus's: a
-  verdict that names runs of the same call, which ran within the boundary of
-  execution — the course's container (entry 35) —, is `executed`. Judged verdicts are the ones to trust less and to re-evaluate
+  verdict that names a run of the same call, which ran within the boundary of
+  execution — the course's container (entry 35) —, of a command that checks,
+  not one the kit says only reads (entry 32), is `executed`. Judged verdicts are the ones to trust less and to re-evaluate
   later. The result of a verdict names the folder of its lesson, which is
   that lesson's alone: the verdict is read on that lesson whatever the order
   in which the provider gave the results of one call (entry 32).
@@ -749,14 +774,15 @@ The LLM decides how to verify. Three things make that work:
 3. The `executed` / `judged` mark on each verdict, set by gradus: the verdict,
    `give_verdict {passed, runs}`, names the ids of the runs it rests on, and
    is `executed` when they are runs of the same call that ran within the
-   boundary of execution in the lesson's folder (entries 6 and 32). Only a
+   boundary of execution in the lesson's folder, one of them at least of a
+   command that checks and does not only read (entries 6 and 32). Only a
    verdict «верно» reached by running makes a node «подтверждено делом».
 
-Where `run` refuses — no container to run in: Docker missing, the image not
-built or building, a container that crashed (entry 35) — the model is told
-why, and a verdict it gives is `judged`. What «Проверить» does while there is
-no container stays open («Open questions», 7): today it calls the model as
-it does with one.
+Where `run` refuses — no container to run in: Docker missing, rootless or
+Podman in its place, or not able to hold the container's limits, the image not
+built or building, a container that crashed (entry 35) — the model is told why, and a verdict it gives is `judged`.
+What «Проверить» does while there is no container stays open («Open
+questions», 7): today it calls the model as it does with one.
 
 Where nothing can be executed (history, philosophy), nobody verifies the model
 and its mistakes are accepted. The cheap mitigation is asking the model for
@@ -778,7 +804,7 @@ the route (entry 33), and the prompt adds no rule of repetition.
 | HTTP and interface | `net/http`; the build of the interface served from `embed`; JSON and SSE | — |
 | Frontend | **Decided, entry 24:** an SPA in React 19 and TypeScript 7, built by Vite 8, checked by Biome and Vitest in Node and Chromium; its words in English and Russian, its own, with no library; no editor of its own: the lesson's page frames the IDE (entry 35) | — |
 | IDE | **Decided, entry 35:** code-server 4.149.1 (MIT) in a container of the course, from an image gradus builds on the learner's machine by `docker build` — Go, `golang.Go` 0.58.0 from Open VSX (MIT), gopls v0.24.0, Delve v1.27.2, Debian's `gcc` and `libc6-dev` —, framed under `/ide/` of gradus's origin through `docker exec`; Docker on the learner's machine; the image and its build, `internal/image`, and the container with the bridge of `/ide/`, `internal/container`, are built, and the lesson's screen with it. **Entry 41:** the image is its kit's whole, these programs the Go kit's, and the IDE of a lesson the kit's web interface | OpenVSCode Server, `code serve-web`, Eclipse Theia, an editor in the SPA, the learner's own editor: rejected, entry 35 |
-| Agent loop | **Decided, entry 27:** an own loop for an API adapter, of 8 turns at most; for an engine, its own loop, bounded by gradus in turns and time | Eino or ADK Go: rejected, entry 27 |
+| Agent loop | **Decided, entry 27:** an own loop for an API adapter, of 12 turns at most; for an engine, its own loop, bounded by gradus in turns and time | Eino or ADK Go: rejected, entry 27 |
 | LLM client | **Decided, entry 27:** an own `Provider` interface; the learner's Claude Code by default, the learner's Codex, locked by its configuration and a catalog of gradus's own and watched in its stream, and adapters on `net/http` for the OpenAI-compatible API, which also opens local models, and for Anthropic's messages; chosen by flags | A library over several providers: rejected, entry 27 |
 | Model output | **Decided, entries 24, 29, 32 and 34:** the tutor's words as Markdown, drawn by the interface, the rest by tool calls only — the widgets and the draft of the goal; `change_route`, `start_lesson` with the steps of a task, `give_verdict` with their marks; `propose_finish` | Free-form JSON with parsing: more fragile and provider-dependent |
 | Execution | **Decided, entry 35:** `docker exec` in the course's container, with a command allowlist from the teacher config, `umask 022` and a limit of time enforced inside by `timeout -s KILL`; the container has no network, no capability, a read-only root, and runs as the learner's uid. **Decided and built, entry 44:** a limit of processes and memory for every course's container, and a kit that widens the boundary only by a name of gradus's short list — user namespaces of the learner's own, the randomization of a process's addresses turned off by itself and the hardware's counters of the container's own processes, by gradus's profile of seccomp, and a TUN device. Built: in gradus through the learner's `docker` program, `internal/container`, and from `gradus mcp` through gradus's own `/api/courses/{id}/run`; no `run` without the container. The sandbox of the OS of entry 31 is removed | The sandbox of the OS kept beside the container: rejected, entry 35 |
@@ -837,10 +863,15 @@ off; a done task moves to an archive under `docs/plan/`.
   reject them. The container of a course (entry 35) holds code-server and
   the subject's toolchain alone, from an image built on the learner's
   machine.
-- Docker Desktop on macOS, Podman and Windows with Docker: not checked, and
-  Windows not decided (entry 35). Ubuntu's Docker of a snap: not checked,
-  and known not to reach the default folder of courses, which is hidden
-  (entry 30), without `-courses`.
+- Docker Desktop on macOS and Windows with Docker: not checked, Windows not
+  decided, and both accepted as a risk (entry 35).
+- Podman, and Docker without root: a course's container does not run on
+  them, probed on 2026-12-23; gradus knows them and says so on the card in the
+  IDE's place (entry 35). A learner who asks for Podman brings it back.
+- Ubuntu's Docker of a snap: not checked; its `docker` program does not see
+  gradus's temporary files, and the card of the container says to start gradus
+  with `TMPDIR` in the home folder (entry 44); whether its daemon reaches the
+  default folder of courses, which is hidden, is not known (entry 30).
 - iPad. The main scenario is a desktop or laptop.
 - Calling the LLM on every save or on small actions.
 

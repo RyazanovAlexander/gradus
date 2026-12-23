@@ -50,6 +50,11 @@ func TestThePathsTheEnvironmentShows(t *testing.T) {
 	if want := []string{"lesson/NOTES.md", "lesson/main.go"}; !slices.Equal(got.Paths, want) {
 		t.Errorf("the paths are %q, want %q", got.Paths, want)
 	}
+	ide.hidden = "lesson/NOTES.md"
+	answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses/"+id+"/paths"), http.StatusOK, &got)
+	if want := []string{"lesson/main.go"}; !slices.Equal(got.Paths, want) {
+		t.Errorf("with a path the environment does not show the paths are %q, want %q", got.Paths, want)
+	}
 	ide.folders = true
 	answer(t, getFrom(t, handler, http.MethodGet, "127.0.0.1:8158", "/api/courses/"+id+"/paths"), http.StatusOK, &got)
 	if !slices.Contains(got.Paths, "lesson") {
@@ -80,8 +85,8 @@ func TestAPathIsShownInTheEnvironment(t *testing.T) {
 	}
 }
 
-// TestAShowIsCheckedAndRefused: a path outside the workspace, through a link, of a folder the
-// environment does not show, or the workspace itself is 400, one that is not there 404, and none of
+// TestAShowIsCheckedAndRefused: a path outside the workspace, through a link, of a folder or a
+// file the environment does not show, or the workspace itself is 400, one that is not there 404, and none of
 // them reaches the environment; a body not JSON is 415, another site's request 403. What the
 // environment answers is said: 409 with the state of the IDE while it does not run, 404 for no such
 // file in it, 504 for no window that took it, 503 once gradus stops, 500 for anything else.
@@ -89,6 +94,7 @@ func TestAShowIsCheckedAndRefused(t *testing.T) {
 	ide := testIDE()
 	handler, id := withFiles(t, ide)
 	path := "/api/courses/" + id + "/show"
+	ide.hidden = "lesson/NOTES.md"
 	var refused map[string]string
 	for body, status := range map[string]int{
 		`{"path":"../secret"}`:        http.StatusBadRequest,
@@ -96,6 +102,7 @@ func TestAShowIsCheckedAndRefused(t *testing.T) {
 		`{"path":"lesson\\main.go"}`:  http.StatusBadRequest,
 		`{"path":"lesson/link"}`:      http.StatusBadRequest,
 		`{"path":"lesson"}`:           http.StatusBadRequest,
+		`{"path":"lesson/NOTES.md"}`:  http.StatusBadRequest,
 		`{"path":"."}`:                http.StatusBadRequest,
 		`{"path":""}`:                 http.StatusBadRequest,
 		`{"path":"lesson","more":1}`:  http.StatusBadRequest,
@@ -120,7 +127,7 @@ func TestAShowIsCheckedAndRefused(t *testing.T) {
 	ide.showErr = fmt.Errorf("show: %w", container.ErrNotRunning)
 	var state ideState
 	answer(t, postTo(t, handler, path, `{"path":"lesson/main.go"}`, nil), http.StatusConflict, &state)
-	if state.State.State != container.Starting || state.Address != ideAddress(id, testHost) {
+	if state.State.State != container.Starting || state.Address != ideAddress(id, testHost, testToken) {
 		t.Errorf("a show while the IDE starts answers %+v", state)
 	}
 	for _, c := range []struct {

@@ -32,7 +32,7 @@ const Name = "claude-code"
 // The limits of a call, bounding Claude Code's own loop (entry 27): its turns, and its time, after
 // which the process and every process it started are killed.
 const (
-	DefaultMaxTurns = 8
+	DefaultMaxTurns = 12
 	DefaultTimeout  = 5 * time.Minute
 )
 

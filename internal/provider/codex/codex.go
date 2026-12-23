@@ -37,7 +37,7 @@ const Name = "codex"
 // Codex has no limit of turns of its own, and the time, after which the process and every process
 // it started are killed.
 const (
-	DefaultMaxCalls = 8
+	DefaultMaxCalls = 12
 	DefaultTimeout  = 5 * time.Minute
 )
 

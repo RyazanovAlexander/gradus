@@ -54,7 +54,8 @@ gradus knows, and gives every course's container a limit of processes and
 memory. Entry 45 lets the learner have kits of their own, written by the
 tutor in a course's chat or put in place by hand, outside the binary, each
 confirmed by its very files before it is built or run, and gives the IDE of
-every kit an origin apart from gradus's. Still in question: entry 8, for the
+every kit an origin apart from gradus's. Entry 46 has gradus answer only who
+has its token, on a machine other users share. Still in question: entry 8, for the
 clone of a repository.
 
 ---
@@ -134,7 +135,9 @@ the one mistake the learner cannot detect.
 in the results of `run`. The mark is gradus's: `executed` when the verdict
 names runs of the same call that ran in the sandbox in the lesson's folder,
 `judged` when it names none. Only a verdict «верно» reached by running makes
-a node «подтверждено делом».
+a node «подтверждено делом». Since 2026-12-23 a run of a command that only
+reads, as the kit's list says of it, is no running in this sense (entry 32,
+"a command that only reads").
 
 **Amended by entry 38** (2026-12-14): the prompt line is a fact with its
 reason, not a rule: a reading of code misses what shows only while it runs,
@@ -196,6 +199,10 @@ is not the catalogue rejected here, which stays rejected.
 **Amended by entry 45** (2026-12-22): «Наборы» will show the learner's own
 kits too, folders on their machine. Still no catalogue: gradus fetches no
 kit by a link and shares none.
+
+**Amended by entry 46** (2026-12-23): gradus answers only who has its token.
+It is of the machine's folder of courses, not of a person: there are still no
+accounts and no sign-in.
 
 ## 9. No teacher Docker image for now — Accepted; amended by entry 35, the course's image
 
@@ -800,7 +807,10 @@ Dependabot's three days hold its own pull requests, not the owner's
 choice. **The license**: the package declares MIT in its `package.json`
 and ships no text of it, and its repository holds none; `licenses.json`
 keeps the text of MIT, as SPDX gives it, for this name, version and
-license, in `tools/licenses/texts/`, and NOTICE takes it. A later version,
+license, in `tools/licenses/texts/`, and NOTICE takes it. So does a package
+npm marks optional, installed or not, since 2026-12-23: npm installs one of
+another platform on that platform alone, and NOTICE is the same on every
+machine. A later version,
 or one that ships a text of its own, is checked anew, and the kept text no
 package takes fails the check (decided by the owner on 2026-12-14). The
 variants the owner saw: https://claude.ai/artifact/6ayMHDcYLRcE7fqnxHKbsy
@@ -1107,7 +1117,9 @@ https://claude.ai/artifact/CC3dPgWAWp2W9nwFwUN7VB.
   origin, never gradus's, though it comes from gradus's port; its
   `default-src 'none'` loads nothing and connects nowhere, the network or
   gradus's API, and lets the page no frame of an address and no worker.
-  The page's script and style are its own, within it.
+  The page's script and style are its own, within it. Its address in the
+  frame holds a key of that page alone, by which it can load itself anew
+  (entry 46).
 - **The frame** in the lesson is an iframe of that address with
   `sandbox="allow-scripts"` — no same origin, no popups, no forms, no
   navigation of the page around it — and `referrerpolicy="no-referrer"`.
@@ -1156,7 +1168,15 @@ Chromium confirmed it. Nothing of the learner's is within the page's reach
 — no file, no API of gradus, no storage, no cookie —, so what such a page
 could send is its own; it is a page the learner's own model wrote, not
 another site's. Closed by `webrtc 'block'` once Chromium knows it: a
-frame the page makes takes its policy. run/DEBT.md keeps it.
+frame the page makes takes its policy.
+
+**Accepted by the owner, on 2026-12-23**: the risk just named stays open
+until then. The directive is in the page's policy already and begins to hold
+by itself, with no change of gradus, in the first Chromium that knows it;
+gradus's script stays till that day. What brings the question back: a
+Chromium that knows `webrtc 'block'`. The probe of the page's sandbox is
+then run again, and the script goes if a frame of the page's own finds no
+WebRTC and the directive does all the script did.
 
 **Amended by entry 41** (2026-12-16): the chat highlights a block of code
 by the language the block names, any language TanStack Highlight has,
@@ -1180,6 +1200,17 @@ languages of highlight.js:
   it, in any case — `rs`, `py`, `typescript`, `golang`, `sh` —, by its own
   `normalizeLanguage`. gradus holds no list of languages, of kits or of
   the library.
+- **One language the library has not, Lean, gradus defines itself** (since
+  2026-12-23, by the agent), `lean` or `lean4`, by the library's own
+  `defineLanguage`, in `web/src/lean.ts`, a chunk of 2 KB gzipped loaded with
+  the library's. It marks what the IDE of the Lean kit marks: comments,
+  one within another too, strings, numbers, attributes, the words of the
+  language and the name a definition gives; and the tactics, by a list of
+  their names, only where a tactic may begin, since `left` or `use` is a name
+  elsewhere — the IDE marks them by Lean's server. It is there until the
+  library has a Lean: a test fails then, and the definition goes. Rejected:
+  **another library** for one language; **the grammar of the extension**
+  of the IDE, of TextMate, which needs an engine of its own.
 - **A block that names no language is drawn plain**, in the courses begun
   too, and so is one the library does not know or names `text`; neither,
   nor `console`, loads the chunks. The guess
@@ -1224,6 +1255,63 @@ Rejected:
   as commands;
 - **the new classes in the colour of the text**: tags, a diff and
   Markdown not highlighted.
+
+**Decided since, on 2026-12-23: the formulas of the tutor's text.** The
+owner chose Temml and allowed the dependency; the rest is by the
+orchestrator of the epic, at the owner's word. LaTeX in the tutor's words is
+drawn as formulas, in the chat, the theory, the tasks and wherever else the
+tutor's Markdown is, by **Temml**, `temml` 0.14.1 (MIT, no package of its
+own), which makes MathML, drawn by the browser itself:
+
+- **A chunk of its own**, 61 KB gzipped with 1 KB of its look, loaded once,
+  when the first formula is drawn. Until it comes, when it cannot be had,
+  and for LaTeX Temml does not read, the formula is its source.
+- **What is a formula**: `$…$` and `\(…\)` within a line, `$$…$$`, and
+  `\[…\]` on lines of its own; never in code. A dollar is also money and the
+  shell's, so a pair of them holds a formula only when no space is inside
+  its marks, no Latin letter, digit or underscore stands before the first or
+  after the last — but for an ending, `$n$th` —, and it is not an amount
+  with a word somewhere after it: `$5 and $10`, `$5/month or 10$`,
+  `$HOME/bin:$PATH` and `$1,$2` stay text. So does a sentence between two `$$`,
+  the shell's number of its process or a dollar of make: words in it, no sign of
+  LaTeX and no operator, and a space or a mark of a sentence at an end of it;
+  on lines of their own the two hold a formula of whatever is there. An empty line ends the search for
+  the end of `$$`; words after it on its line go on as the paragraph's.
+- **Elements, no HTML of a string**, as the rest of the text. Temml is told
+  to trust nothing: LaTeX that asks for a link, a picture, a class or a
+  style is its source; a label takes no id and a reference no link; a
+  macro lives in its own formula; a size is bounded.
+- **While the model writes**, a formula closed is drawn, and one on lines of
+  its own not closed yet is its source, none of its signs taken for the
+  Markdown's. It stays the element it was as the text goes on.
+- **A long formula**: one on its own scrolls sideways in its box, as a table;
+  one within a line breaks after its signs, but in WebKit, and one that
+  nothing breaks scrolls with its paragraph, its list or the title of its
+  card.
+- **The fonts are the system's**: Cambria Math, STIX Two Math, Noto Sans Math
+  or another made for mathematics, and with none the text's own, plainer
+  in its roots and integrals. Such a machine often lacks some alphabets of
+  mathematics too — the slanted Greek, the bold slanted, the script, the
+  Fraktur —, and the browser would draw their letters as empty boxes: gradus
+  finds it out by the width of the letters, alphabet by alphabet, and gives
+  the usual letters in that look.
+- **The look is gradus's own**, `web/src/formula.css`: the rules of Temml's
+  classes a lesson needs, without its font of script letters and its
+  numbers of equations, which would count through all the messages. Its parts
+  for Chromium, for Firefox and for WebKit differ, as their MathML does.
+  WebKit stays the plainest: it strikes a single letter out by a line hard to
+  see, and draws no angle of a phase.
+- **The cards that ask**: the title and the options of a question draw their
+  formulas, and no other Markdown.
+- **The license**: Temml's one file holds two works under Apache-2.0,
+  mhchem and physics, which its license does not name. `licenses.json`
+  names them, in its list `embedded`, with their notices, for this version
+  of Temml: `ci-web-licenses` fails on another until they are read anew.
+
+Rejected: **KaTeX**, by the owner: it needs its styles and its fonts in the
+binary; **a font of mathematics in the binary**, for the same reason, those
+measured being hundreds of kilobytes; **Temml's own style sheet**, whose
+names of STIX Chromium did not find, with a font and with counters.
 
 ## 25. Pages under a rail; the first screen asks what to learn and why — Accepted
 
@@ -1694,6 +1782,28 @@ frame of its own, as gradus frames the kit's description, since an edge drawn
 in a frame differs by a shade from one drawn on the page (entry 41,
 "Decided in the task of «Наборы»").
 
+**Decided since, on 2026-12-23, when the places of waiting were taken in:**
+
+- **The places where the learner waits for the tutor** (entry 39) are compared
+  too, each a piece of a screen: against `Waiting.dc.html` the chat before the
+  tutor's words, a turn with a picture it draws, the lesson's area before a
+  lesson, a check in the tasks and on the lesson's card, and the dialog of a
+  course being deleted; against `ChatKit.dc.html` the skeleton of a kit's card.
+- **The tutor of the comparison holds a call.** A course begun with the words
+  of one of them comes to a turn whose stream does not end until gradus stops.
+  Each snapshot of a place has a course of its own, made through gradus's API a
+  moment before it, so that none waits long enough for gradus to end the call,
+  and none rests on the one before.
+- **Every screen is drawn for a learner who asked for less motion.** Motion
+  stopped as the snapshot is taken left a dot of the waiting a shade otherwise,
+  by whether it still had a layer of its own.
+- **The board follows gradus there**, not the other way round: it was drawn by
+  hand around the motion, which is what the owner chose. The mockup's README
+  lists what changed. Rejected: departures over the board, each a measure
+  gradus has kept since; the motion alone compared, without what stands around
+  it: a change of the screen around a place is what went unseen; a command that
+  lets a held call go on: nothing in the comparison comes after one.
+
 ## 27. The model is reached through the learner's own engine or an API, behind gradus's own `Provider` — Accepted
 
 Decided by the owner on 2026-12-07, on the survey of
@@ -1766,7 +1876,8 @@ quoted, the candidates and the probe this entry rests on.
   a course from its request to the goal confirmed, five calls, and two
   calls more reached `api.anthropic.com:443` alone, and the connections of
   Claude Code and of `gradus mcp`, taken every second, went nowhere but
-  through the proxy. Codex is not checked: the debt of the plan holds it.
+  through the proxy. Codex is not checked, and that is accepted (below, on
+  2026-12-23).
 - **gradus never handles the learner's credentials** for Claude or another
   engine: it offers no sign-in to claude.ai, and does not read, store or pass
   on the files of `~/.claude` or of Codex's `~/.codex`, the keychain,
@@ -1840,6 +1951,27 @@ was built:**
   which Claude Code and every process of its group are killed. A call is
   stopped otherwise only when gradus stops: there is no button to stop it,
   and a tab closed does not end it.
+  **Amended on 2026-12-23**, by the agent, the orchestrator of the epic
+  deciding: 12 turns, not 8, and one number for every provider — Claude
+  Code's `--max-turns`, the calls of tools of Codex, the requests of an
+  API's loop —, which a test holds them to, and the prompt to it. Of six
+  lessons of a probe of 2026-12-22 four took 8 calls of tools, the most the
+  prompt told of. On the new limit, on Claude Code 2.1.354 and
+  `claude-opus-5-6`, four lessons took 2, 6, 8 and 11 calls: the two
+  ordinary ones 2 and 6, those asked for as large ones 8 — five files, a
+  page and a note — and 11 — seven files of three packages, a run, a change
+  of the route and a note —, which Codex under a limit of 8 stops at the
+  ninth. The minutes stay 5: those lessons took 39 to 196 seconds and the
+  longest in the journals before them 161, a draft of a kit 206, nearly all
+  of it the model writing, some 130 tokens a second, so 5 minutes hold
+  about 39 000 tokens, and the largest lesson wrote 25 600. A model several
+  times slower meets the minutes first, whatever the turns. `--max-turns`
+  counts the model's requests, not its calls: five calls in one message are
+  one turn, checked by hand, and the lesson of 11 calls was 5 requests;
+  Codex's limit is the stricter one, each call counted. Rejected:
+  `write_file` of several files in a call, as `write_kit` is, which changes
+  the tool of every lesson to save calls the new limit has; it stays the
+  way back if lessons reach 12.
 - **The empty directory** is a new temporary one for every call, `0700`,
   removed after it: above it lie only the folder of the call, the system's
   temporary folder and the root, with no settings, MCP servers or
@@ -1954,10 +2086,11 @@ messages was built:**
 - **The request**: the key in `x-api-key`, never in `Authorization`;
   `anthropic-version: 2026-10-21`, the current version, which the request
   meets alike on the earlier one, since gradus sends no parameter of
-  sampling; `max_tokens` 16000, which the format requires: room for the
+  sampling; `max_tokens` 16000 — since 2026-12-23 64000 to Anthropic's own
+  API, below —, which the format requires: room for the
   thinking of today's models, which counts against it and cannot be
   switched off on some, and for a short turn of the tutor, well below what
-  any current model allows. Rejected: 64000, which Anthropic advises for a
+  any current model allows. Rejected then: 64000, which Anthropic advises for a
   stream, but a new key's limits may be measured by it; 8192, which a
   model's thinking may spend before the answer. The call's 5 minutes, not
   the tokens, bound a long turn: at the speed of a large model, 16000
@@ -1973,13 +2106,28 @@ messages was built:**
   call `failed` with the message written, as with the OpenAI-compatible
   format.
 
+**Amended on 2026-12-23** by the agent and the orchestrator of the work, after
+a probe on Anthropic's API: **`max_tokens` is 64000 to Anthropic's own API**,
+the base URL by default, and stays 16000 to another server of the format. A
+kit of the learner's own did not fit in 16000 (entry 45). By Anthropic's
+documentation, read that day, each model its API serves gives at least 64
+thousand tokens in an answer, `claude-opus-5-6` 128 thousand; a limit of
+output tokens a minute counts those generated, not `max_tokens`, so the
+reason 64000 was rejected for does not hold; and a large `max_tokens` asks for
+a stream, which gradus reads always. The call's 5 minutes end a long answer
+first: at the 120 tokens a second measured, about 36 thousand. Rejected:
+**64000 to every server** — a local model's whole context may be shorter, and a
+server may refuse such a request —; **128000** — not every model of the API
+allows it, and the time ends the answer long before.
+
 **Decided since by the owner, on 2026-12-08, when the tools of an API were
 built:**
 
-- **The loop of an API**: a call makes 8 requests at most, one a turn of
+- **The loop of an API**: a call makes 8 requests at most — 12 since
+  2026-12-23, above —, one a turn of
   the model, as many as an engine's turns. A turn that calls tools has its
   calls run and their results sent with the next request; a turn that calls
-  none ends the call. If the eighth turn still calls tools, they are run —
+  none ends the call. If the last turn still calls tools, they are run —
   their results are in the journal, the widgets shown — and the call ends
   `turns`. Rejected: a limit of 4, which a model that a schema refuses
   twice may spend; 16, unlike the engine's.
@@ -2014,6 +2162,17 @@ built:**
   back whole. It is not written into the journal, and the history of a later
   call holds none. Rejected: keeping it in the journal — it is the
   provider's, bound to its model, and nothing gradus reads.
+- **What a model of the OpenAI-compatible format thought** is given back
+  within the call too, since 2026-12-23, by the agent, after the probe of a
+  local model below. The format has no field for it, and a server names its
+  own: `reasoning_content`, as llama.cpp and DeepSeek do, or `reasoning`.
+  It goes back with the turn that called tools, under the name it came by,
+  and to no server that gave none; a value that is no text is passed over. A
+  server that refuses the field, as one that validates strictly may, is asked
+  again without it, and given none from then on, as with `stream_options`.
+  The journal and a later call hold none, as above. Before, the chat template
+  of the model wrote the turn as one with an empty thought, and the server
+  read the turn anew, not from its cache.
 - **The tools** are sent as the format names them — `tools` of `function`s
   with `parameters`, or `tools` with `input_schema` —, each schema as it is,
   and not at all for a request with none.
@@ -2124,7 +2283,7 @@ gradus's tools, less tightly than Claude Code, and is built.
   the model without its being used is not seen. A pre-release of 0.174.0
   is older than it.
 - **The limit of turns**: `codex exec` has none. gradus allows 8 calls of
-  tools: the ninth stops the call, `turns`, before its `ToolUse` is written.
+  tools, 12 since 2026-12-23, above: the next one stops the call, `turns`, before its `ToolUse` is written.
   The time limit is the engine's, 5 minutes.
 - **The environment** passes `PATH`, `HOME`, `CODEX_HOME`, the locale, the
   proxy in both cases, `SSL_CERT_FILE`, `SSL_CERT_DIR`,
@@ -2146,14 +2305,12 @@ gradus's tools, less tightly than Claude Code, and is built.
   alone, as the client's, and the text in pieces — it is marked
   experimental, has no `--ignore-user-config`, and reads the learner's
   `config.toml` and starts its MCP servers.
-- **Not checked on a real model**: the owner has no ChatGPT plan. What a
-  plan's backend answers to gradus's catalog, how a sign-in that expired and
-  the limits of a plan are told, and the hosts Codex reaches are in the
-  debt of the plan.
+- **Not checked on a real model**: the owner has no ChatGPT plan. What has
+  not been seen is listed below, accepted on 2026-12-23.
 
 **Not decided here.** Offering gradus to other learners with an engine
 inside it is the Commercial Terms' case, "Can customers offer Claude Code in
-their products?": the debt of the plan holds it.
+their products?": below, accepted on 2026-12-23.
 
 **Amended by entry 32**, on 2026-12-08. `gradus mcp` is started with the
 folder of the course the call works in, written into the call's `mcp.json`
@@ -2224,6 +2381,30 @@ needed nothing kept.
   language and the theme in the browser's storage, apart from the model: one
   file holds the settings of gradus.
 
+**The calls of one turn run in the order they came**, decided on 2026-12-23
+by the orchestrator of the work on the owner's behalf. An engine's client may
+send the calls of one turn to gradus's MCP server at once, and the server's
+library gives each a goroutine of its own, which keeps no order: of two
+lessons opened so, the one left open while the call ran could be the earlier,
+and the tutor's files went into it, while the journal read afterwards had the
+later one open.
+
+- **One rule on every provider**: `gradus mcp` runs one call at a time, in the
+  order the calls came, whatever the tool, as gradus's own loop does on an
+  API. A call waits until the one before it is answered; one cancelled while
+  it waits is not run and holds no other.
+- **What it does not hold**: an engine that sends the calls of a turn in
+  another order than the model made them. Claude Code 2.1.354 was seen to send
+  five calls of one turn one by one, each after the answer to the last, in the
+  order of the turn.
+- **A long `run` holds those behind it**, as in gradus's own loop. The limit of
+  a tool is that of the call, 5 minutes on both engines (entry 31), so no call
+  is given up for its wait before the call of the model ends.
+- Rejected: the order made part of the lesson's state — `write_file`, `run`
+  and the route act on the same state, and each would need it too; a lock
+  around the tools alone — the goroutines come to it in any order, which a test
+  showed.
+
 **Amended by entry 41** (2026-12-16): the hosts the build of an image
 reaches are its kit's, those its `kit.yaml` names for a kit of this
 repository; gradus has none of its own, since the base of the image is the
@@ -2241,6 +2422,81 @@ own API is sent marks of the cache.
 reaches the hosts that kit names, or others: gradus does not check them, and
 the card the learner confirms it by says so. The limits of a call stay for a
 call that writes a kit.
+
+**Accepted by the owner, on 2026-12-23**, as risks: the owner has access to
+Anthropic alone, no ChatGPT plan and no key of OpenAI or OpenRouter. Each
+comes back by the event named with it.
+
+- **The vendors' terms, once gradus is given to others.** gradus starts the
+  learner's own Claude Code or Codex under the learner's own subscription,
+  which the terms cover, as PROVIDERS.md reads them ("Anthropic's terms for
+  Claude Code with the learner's subscription"), for a learner who runs
+  gradus for themself, as the owner does. Given to other learners with an
+  engine inside it, gradus is the case of Anthropic's Commercial Terms and
+  of OpenAI's terms for Codex, and might breach them. What brings it back:
+  gradus is about to be given to anyone but the owner. The terms of that day
+  are read first, not those quoted there, and what an engine may do in
+  gradus is decided then.
+- **Codex on a ChatGPT plan.** Its adapter is checked on Codex 0.174.0
+  against a fake Responses API alone. Not seen: what the plan's backend
+  answers to the catalog of the model gradus writes, which has its required
+  fields alone and no level of reasoning; how Codex tells a sign-in that
+  expired and the limits of the plan; which hosts it reaches with gradus's
+  switches; that it holds to the `tool_timeout_sec` gradus sets for its
+  server (entry 31); and that OpenAI's cache reads, from one call to the
+  next, the turns before the current lesson in Codex's file of the system
+  prompt (entry 33). So a learner with a plan may find `-provider codex`
+  failing, or a failure told as `failed` and not by what to do, and a host
+  besides OpenAI's may be reached unseen. What brings it back: the owner, or
+  a learner who tries gradus, has a ChatGPT plan. A course is then run on
+  `-provider codex` through the proxy of `tools/hostlog/`, as it was for
+  Claude Code.
+- **The OpenAI-compatible adapter on OpenAI and on OpenRouter.** Its format
+  and its tools are checked against fakes: a model there may refuse or
+  ignore what a fake takes. What brings it back: a key of either. A course is
+  then run from its request to the goal confirmed. A local model needs no
+  key and is not part of this: it is probed, below.
+- **DeepSeek's own API with a model that thinks**, known since 2026-12-23 from
+  its documentation, not tried: a request with tools has to hold the
+  `reasoning_content` of every earlier turn, those of earlier calls too, or
+  is refused with 400. gradus gives back that of the call alone, since the
+  journal holds none, so the second call of a course may fail there. What
+  brings it back: the owner, or a learner, calls gradus's tutor through that
+  API. Whether the journal then keeps what the model thought, which is
+  rejected above, is decided by what the API answers.
+
+**Probed on a local model**, on 2026-12-23, by the agent: the
+OpenAI-compatible adapter with the teacher's prompt, on llama.cpp's
+`llama-server` v1.2.0 (build b13368) and Qwen4-35B-A3B, Apache-2.0, in the
+quantization UD-Q4_K_M of `unsloth/Qwen4-35B-A3B-GGUF`, 35 GB, on the
+processor alone, 8 threads of a Ryzen AI 9 365, thinking at the level `low`.
+
+- **The course went** from the request through the goal confirmed and a route
+  of 12 nodes to the first lesson, its files written, its commands run in the
+  container, and a verdict on its first task by two runs. The model called
+  eight of gradus's tools, none with an input refused.
+- **The time.** The server read 56 to 73 tokens of a long prompt a second and
+  wrote 9 to 14. Of the 7 calls 5 ended with an answer, the first in 2:18, the
+  longest in 4:32, and 2 ran out of their 5 minutes: the one that built the
+  route, and the one that opened the lesson. What their tools had done stayed,
+  and the next call went on from it.
+- **The prompt is read whole twice**: at the first call, 7.3 thousand tokens,
+  1:40, and once the goal is confirmed, 9.3 thousand, 2:31, when the system
+  prompt and the tools change. Any other request had most of its prompt in the
+  server's cache.
+- **On a machine busy with other work** the same model read 10 to 34 tokens a
+  second and wrote 3 to 5: the goal was confirmed there too, but most calls
+  ran out of their time, and no lesson opened. The limit is not changed: a
+  learner takes a smaller model, or less thinking, by the server's own
+  settings.
+- **What it changed**: what the model thought is given back within the call,
+  above. With it, each request after a turn of tools had the whole of that
+  turn in the cache; without it, about 200 tokens were read anew. The ids of
+  the calls, a first piece with `content` null, the comments that keep the
+  stream open and the tokens in a last chunk with no choice were read as they
+  are.
+- **Not tried**: Ollama, whose stream the tests hold as its documentation has
+  it.
 
 ## 28. A course is a folder, and its journal is the source of truth — Accepted
 
@@ -2423,7 +2679,8 @@ fills in the frame of the call that entry 27 sets.
   - `call.ended`, gradus's: `{"call", "model", "version", "outcome",
     "detail"}` — the model and the engine's version once the provider said
     them; the outcome one of `answered`, `not-found`, `not-signed-in`,
-    `too-old`, `locked`, `turns`, `timeout`, `stopped` (gradus stopped) and
+    `too-old`, `locked`, `turns`, `timeout`, `stopped` (gradus stopped),
+    `interrupted` (a deletion of the course that failed, entry 37) and
     `failed`; and, for one but `answered`, what the provider said. Since
     entry 42, `usage` too: the tokens the call took, as the provider
     reported them.
@@ -2734,9 +2991,8 @@ written into the journal later without a change of the format.
 - Entries without an envelope, each type with fields of its own: every
   reader would have to know every type.
 
-**Not decided here.** Two processes of gradus over one folder of courses:
-the debt of the plan holds it. A journal cut off in the middle of an entry
-is decided below.
+**Not decided here.** Two processes of gradus over one folder of courses,
+and a journal cut off in the middle of an entry: both are decided below.
 
 **Decided since by the orchestrator on the owner's behalf, on 2026-12-09,
 when a journal cut off on its last line was built; awaits the owner's
@@ -2805,6 +3061,38 @@ the window of a second failure as narrow as one append's.
 - A line in the chat that says the last event was lost: the mockup draws
   none, and a crash with no line cut off is told nothing either.
 
+**Two graduses over one folder of courses**, decided on 2026-12-23 by the
+orchestrator of the work on the owner's behalf. A journal keeps the number of
+its last entry in the memory of its process, so two graduses — on two ports,
+say — gave two entries one number, and the journal no longer read.
+
+- **A course is of one gradus at a time.** The first action in it — any
+  entry of the journal, the start of its container, its deletion — takes the
+  system's lock of the course's folder, and gradus keeps it until it ends.
+  The system lets it go with the process, however that ends, so nothing is
+  left behind by a crash.
+- **Reading takes nothing.** Another gradus lists the course and shows it,
+  as its journal was when the page came: what the first writes meanwhile is
+  seen when the page is opened again. `gradus mcp` reads the journal alone,
+  and is not held up by the gradus that started it.
+- **An action in a course another gradus has is refused**, 409 with `why`,
+  `elsewhere`, and changes nothing; the screen says to go on there, or to
+  stop that gradus and try again. The IDE says it on the card of a container
+  that did not start (entry 35), and Docker is not asked.
+- **Once the other has ended**, the next action takes the course, and a page
+  open here is given first the entries it has not seen, and its IDE the kit
+  of the goal confirmed there.
+- **Accepted on Windows**, and on a file system with no such lock: nothing is
+  locked there, and two graduses that act in one course may still break its
+  journal. Whether gradus runs on Windows is not decided (entry 35); that
+  decision brings this back.
+
+Rejected: a lock for each entry, the journal read again before it — the
+numbers would hold, and two calls of the model would still be mixed in one
+course; letting a course go once its last page is closed — its call and its
+container outlive the page; one lock of the whole folder of courses — a second
+gradus could then do nothing at all.
+
 **Amended by the owner on 2026-12-15**, when the owner asked where gradus
 should keep the courses of other learners, by the practice of each system:
 the folder of courses is `gradus/courses` in the system's folder of the data
@@ -2824,15 +3112,19 @@ that programs make for the user, not `~/gradus/courses`.
 - **The dev container** keeps `~/.local/share/gradus` in a named volume,
   `gradus-data`, as it keeps the sign-ins: a folder of the container's own
   layer is lost with every rebuild of it.
-- **Known: Docker of a snap.** Ubuntu's Docker installed as a snap reaches
-  only the files of the home folder that are not hidden, and
-  `~/.local/share` is: the bind mount of a course's `workspace/` into its
-  container fails there, and the course's IDE shows its container fallen.
-  The learner runs gradus with `-courses` naming a folder in sight, or
-  installs Docker from Docker's own packages. `~/gradus/courses` worked
-  with it; the conventional folder was taken all the same, since a snap
-  confines the daemon more than any other install of Docker does, and
-  DESIGN names it among the setups not checked.
+- **Not checked: Docker of a snap.** The `docker` program of Ubuntu's snap
+  reaches only the files of the home folder that are not hidden, and
+  `~/.local/share` is. Whether the bind mount of a course's `workspace/`
+  fails there is not known: the daemon makes the mount, not the program, and
+  by the snap's own manifest and snapd's rules, read on 2026-12-23, the
+  daemon may read any file (its interface `docker-support` with
+  `privileged-containers`). This entry said before that the mount fails,
+  which nobody had measured. If it does, the course's IDE shows its container
+  fallen, with Docker's words, and the learner runs gradus with `-courses`
+  naming a folder in sight, or installs Docker from Docker's own packages.
+  The conventional folder was taken all the same, and DESIGN names the snap
+  among the setups not checked. What the program does not see, gradus's
+  profile of seccomp, is in entry 44.
 
 **Why.** The reason of the folder in sight is gone: by entry 35 the learner
 writes code only in code-server in the course's container, and their own
@@ -2861,6 +3153,9 @@ convention itself, in a few lines, with no dependency.
 learner's own kits too, `kits/`, and the marks of their confirmation,
 `kits.json`; a course's folder may hold the drafts of kits its tutor writes,
 `kits/`.
+
+**Amended by entry 46** (2026-12-23): it holds gradus's token too, `token`, and is
+made at the start, not with the first course.
 
 ## 31. The learner's code and the model's commands run on the learner's machine, in a sandbox of the OS; the learner writes in their own editor — Accepted; superseded by entry 35 but for the allowlist
 
@@ -3148,7 +3443,8 @@ differ"). It amends entry 27 for what the tools of a call share.
   - `write_file {path, content}` — the files of a task, one call each, only
     inside the open lesson's folder: with no lesson open it is refused, and
     an earlier lesson's folder is not written;
-  - `read_file {path}`, anywhere in the workspace;
+  - `read_file {path}`, anywhere in the workspace, and `page` for a long
+    file (entry 38);
   - `run {command, dir}` — `command` a list of arguments, not a line of a
     shell, matched against the list of `teacher.yaml`; `dir` the folder it
     runs in. Its result says an id of the run, random, given by gradus, the
@@ -3174,7 +3470,9 @@ differ"). It amends entry 27 for what the tools of a call share.
   the model's text. It is about the open lesson, and with none open it is
   refused. «Верно» closes the lesson; «неверно» leaves it open.
   - The mark is gradus's: a verdict with runs is `executed`, one with none
-    `judged`. Each id must be that of a `run` of the same call of the model
+    `judged` (since 2026-12-23 one whose runs are all of commands that only
+    read is `judged` too: below, "a command that only reads"). Each id must
+    be that of a `run` of the same call of the model
     that ran in the sandbox, in the open lesson's folder, whatever code it
     exited with; otherwise the verdict is refused, and the model may give it
     again. An id is in a run's result alone, so a verdict that names it
@@ -3233,7 +3531,7 @@ differ"). It amends entry 27 for what the tools of a call share.
   finish is shown; the far topics as large ones keep it from claiming a
   precision it lacks.
 - One tool for a change: a first route has ten nodes and more, and Codex
-  allows 8 calls of tools in one call of the model (entry 27); a tool for
+  allows 12 calls of tools in one call of the model (entry 27); a tool for
   each operation would not build it. One change checked whole never leaves
   the graph half changed. Keys the model gives let new nodes in one change
   refer to each other, which numbers given by gradus after the call could
@@ -3250,8 +3548,8 @@ differ"). It amends entry 27 for what the tools of a call share.
   (entry 27).
 - The state of a call in `gradus mcp`, read from the journal: the checks
   need the course, and entry 27 rejected a relay to gradus over a socket; the
-  journal holds all the server needs, and one writer keeps it whole (the
-  debt of the plan: two processes writing one journal).
+  journal holds all the server needs, and one writer keeps it whole (entry
+  30).
 - A skip that closes the lesson: otherwise «Продолжить урок» would open the
   skipped lesson again, and only a message would move the learner on.
 - A verdict that a `said` does not override: a later route built on the
@@ -3271,7 +3569,7 @@ differ"). It amends entry 27 for what the tools of a call share.
   (decided since by entry 34).
 - «Продолжить урок» as a trigger: the next lesson is a learner's step, and a
   verdict followed by a route changed and a lesson written in one call would
-  pass Codex's 8 calls of tools.
+  pass Codex's limit of calls of tools (entry 27).
 
 **Rejected.**
 
@@ -3624,8 +3922,8 @@ and the lesson was written:**
   screen, not a ready reply, which would send a message; to run what
   would show the solution wrong, not only what shows it works; nothing
   written over the learner's files, a test of the model's own in a file of
-  its own; and the limits of a call — 8 turns and 8 calls of tools, the
-  fewest of the providers (entry 27) — with what fits in one. A test holds
+  its own; and the limits of a call — 12 turns and 12 calls of tools, one
+  number for every provider (entry 27) — with what fits in one. A test holds
   the numbers to the code's.
 - **The subject's part, `go.md`**, holds what is Go's alone: a task's
   `go.mod` with no `require` and the standard library, moved from
@@ -3644,7 +3942,8 @@ and the lesson was written:**
   lesson not about goroutines; the fixed one «верно», `executed`, and its
   node «подтверждено делом». The model put a test of its own into a file of
   its own. No call ended on its limits. The proxy saw `api.anthropic.com`
-  alone. The line under a card stays: the debt of the plan.
+  alone. The line under a card stays, accepted: entry 38, "What the tutor
+  writes around a card".
 
 **Amended by entry 38** (2026-12-14): the lines of the prompt above are
 facts now, no rule among them. The one way to answer a turn is the fact
@@ -3682,8 +3981,9 @@ and `give_verdict`:
   the order of the results, as before. A verdict «верно» read after the next
   lesson's result closes its own lesson, «right», not «replaced». The model
   sees which lesson its verdict went to. Rejected: showing that the order
-  cannot happen — an engine's MCP server may run the tools of one turn at
-  once; a field of the lesson in `call.result` — a change of the entry for
+  cannot happen — gradus's MCP server runs the tools of one turn in the order
+  of their calls (entry 27, 2026-12-23), but the engine may still give their
+  results in another; a field of the lesson in `call.result` — a change of the entry for
   what the result's words can say.
 - **The lessons are in the order of the calls that opened them**, not of
   their results: the last lesson opened is that of the latest call, and one
@@ -3838,6 +4138,42 @@ alone, for now" is the Go kit's fact, said by its `prompt.md`; a task of
 another kit uses what its container holds, as its prompt says. The
 commands are the course's kit's, and a course of a kit with no command has
 no `run`, its verdicts judged.
+
+**Amended on 2026-12-23: a command that only reads.** Decided by the
+orchestrator of the epic, at the owner's request. A run of
+`excalidraw-outline`, which prints a drawing as text, made a judgment of a
+design read as «проверено запуском» on its card and «подтверждено делом» on
+its node: any run made a verdict `executed`.
+
+- **The kit's list says it**: a command of `teacher.yaml` may have
+  `reads: true`, optional, beside `paths`. It is a fact of the command that
+  the kit alone knows, and gradus checks it of no kit: said of a command that
+  checks, it makes a verdict less than it is, never more. A list that does not
+  say it is read as before, so a kit of the learner's own confirmed earlier
+  stays confirmed. Of the binary's kits `excalidraw-outline` of System Design
+  says it, and `rattle-doc` of Rattle, which prints the documents of the
+  image. A command that shows what the solution made — `objdump`, `tshark`,
+  `perf report` — does not, nor one that both reads and checks, as psql.
+- **A verdict is `executed` when one of the runs it names is of a command
+  that checks**, whatever it names beside it, as a node is when one of its
+  tasks was (entry 40). One that names only runs that read is `judged`, and
+  is kept: its card says it was judged by eye, with those runs under it.
+- **The mark is read from the verdict's result**, which has said it since the
+  first gradus that had the tool, by the projection of the lessons and by the
+  chat alike; a result that says none is read by whether the verdict names
+  runs, as before. So a verdict stays as it was given, whatever the kit's list
+  says later, and one given before the word, on the outline alone, stays
+  `executed`: the journal is not rewritten.
+- The tutor is told it as facts: in the description of `run`, of each such
+  command, in that of `give_verdict` and in `route.md`. The page of a kit and
+  the card that confirms one say it in the synopsis, as a comment of the
+  terminal after the command.
+
+Rejected: `checks: false` — a word whose absence would mean true; **refusing
+a verdict that names only runs that read** — what the tutor rests on is true,
+and it is worth showing; **a new field in the journal** — the result holds the
+mark already; **the mark by the kit's list when the journal is read** — a
+change of the list would change verdicts given.
 
 ## 33. The context of a long course and the date of a node — Accepted; amended by entry 43
 
@@ -4013,7 +4349,7 @@ third: the text is Russian, code and JSON.
   2026-12-17: `call.ended` holds the tokens of the call as the provider
   reports them.
 - **Caching the prompt** in the adapter of Anthropic's messages: an API's
-  loop sends the whole context on each of its turns (`run/DEBT.md`).
+  loop sends the whole context on each of its turns.
   Decided since, on 2026-12-17, by the cache between calls below.
 - A way for the model to read what the journal holds and the workspace no
   longer does — an earlier attempt, the output of a run.
@@ -4048,8 +4384,9 @@ when the context of a long course was built; awaits the owner's reading:**
   said once, before the line of the first older lesson. The calls whose
   raw evidence is left out keep their other fields, in the order of their
   names.
-- **`read_file`** in the three lessons keeps none of its text, since its
-  first line is the file's, not the result's; **a result that failed** is a
+- **`read_file`** in the three lessons keeps none of its text: its first
+  line, gradus's since entry 38 was amended, says the size and the page of a
+  file as it was; **a result that failed** is a
   refusal, short, and stays whole; **a change of the route** in an older
   lesson's line names the keys it marked as said too, else a change that
   only marks one would name none; **a lesson asked for, «Проверить» and
@@ -4164,8 +4501,7 @@ the owner's calls, with tools, showed none.
   keeps carry none; each request marks its own. A local runtime of the
   format, at another base URL, is sent the system prompt as a text and no
   mark, as before: it keeps no cache of the kind and may refuse a field it
-  does not know. The marks are checked against a fake only (`run/DEBT.md`,
-  D9).
+  does not know. Measured on Anthropic's API, below.
 - **Today's date** leaves the head: an engine's stdin ends with it; an
   API's system prompt no longer has it, and a text of gradus's at the end of
   the last message says it. The OpenAI-compatible format sends no mark: a
@@ -4183,6 +4519,24 @@ are written again in each call, and grow with the lesson. Against 94,869
 before. Writes of a few thousand tokens would need the lesson's own
 turns read from the cache, which the probe shows Claude Code
 cannot do across calls.
+
+**Measured on Anthropic's own API**, on 2026-12-23, `claude-opus-5-6`, whose
+shortest prefix a cache takes is 512 tokens: a course whose request is six
+thousand characters, its goal confirmed, one lesson opened, then two short
+messages in its chat two seconds apart, each a call of one request. By
+`usage` in the journal:
+
+| Message | Read | Written | Neither |
+|---|---|---|---|
+| the first | 10,813 | 18,162 | 4 |
+| the second | 20,614 | 8,546 | 4 |
+
+The first read the tools and the system prompt and wrote the rest; the second
+read the 9,801 tokens of the turns before the lesson too. What it wrote is the
+lesson's own turns, written again in each call, as on Claude Code: the mark on
+the last message stands after the date, before which the next call puts new
+turns, so no later call finds what it wrote. A fourth mark, before the date,
+is put off (`run/DEBT.md`).
 
 **Rejected.**
 
@@ -4269,7 +4623,7 @@ was never split.
   subscription's quota is shared with the learner's own work; the learner
   may write to the tutor. No trigger is added (entry 7): the model proposes
   the finish in any call once a goal is confirmed, after a verdict among
-  them, within the 8 calls of tools of entry 27 — a check takes 3 to 4,
+  them, within the calls of tools of entry 27 — a check takes 3 to 4,
   the proposal one more.
 - **The projection**: the course is at its finish when its latest
   `finish.confirmed` comes after its latest `goal.confirmed`. It lives in
@@ -4494,7 +4848,9 @@ the IDE and its states (below, "What the lesson's screen chose, on
   and the learner's Claude Code or Codex stay on the machine, as entry 27
   has them.
 - **Docker is a requirement of the learner's machine.** Without it no lesson
-  opens, and gradus says to install it. Whether Podman will do is open.
+  opens, and gradus says to install it. Podman does not do, nor
+  does a rootless Docker, and gradus says so (below, "Decided in the task of
+  Podman").
 - **gradus builds the image on the learner's machine**, from a Dockerfile
   embedded in the binary, by `docker build`, once, on the learner's
   explicit action, and again when the files it is built from change.
@@ -4583,10 +4939,8 @@ the IDE and its states (below, "What the lesson's screen chose, on
   model is not to configure the learner's IDE. Only `write_file` is guarded
   so: a command of `run`, the code it runs, and the learner's terminal write
   in `workspace/` with no such limit, and the container is their boundary.
-  The probe found that a task `runOn: folderOpen` of a `.vscode/tasks.json`
-  does not run with Workspace Trust and `task.allowAutomaticTasks` off; the
-  other settings of a folder that start a program were not tried (a row
-  of `run/DEBT.md`).
+  What a `.vscode/` written so may start by itself, and how it is kept from
+  the IDE, is "The settings of a folder" below.
 - **Access: the container has no port; gradus bridges `/ide/`** of its own
   origin to code-server's unix socket, which lies on a tmpfs inside the
   container: **each connection is a `docker exec -i` of a relay of a few
@@ -4640,8 +4994,8 @@ the IDE and its states (below, "What the lesson's screen chose, on
   Docker in Docker buys over the host's socket is separation, not safety:
   images, containers and paths of its own, not the host's (below, "Not
   covered, and known").
-- **A token of gradus for a machine shared with other users** is put off,
-  a row of `run/DEBT.md`.
+- **A token of gradus for a machine shared with other users** was put off
+  here; entry 46 decides it, for the IDE too, whose address holds a key.
 - **The work** is three tasks: the image and its build; the course's
   container and the bridge of `/ide/`, with its checks of `Host` and
   `Origin`; `run` in the container, with the refusal of `.vscode/` and the
@@ -4741,8 +5095,8 @@ port, both on the IDE's own port and under `/ide/` of the page's origin.
     VS Code and exited.
   - A `.vscode/tasks.json` of `runOn: folderOpen` did not run with
     Workspace Trust off, nor with `task.allowAutomaticTasks` set on in the
-    folder's settings; other settings of a folder that start a program were
-    not tried.
+    folder's settings; the other settings of a folder were tried on
+    2026-12-23, "The settings of a folder" below.
 - **OpenVSCode Server 1.109.5** (Gitpod, MIT,
   `openvscode-server-v1.109.5-linux-x64.tar.gz`, sha256
   `b433bf4f0227321a7014d8460d10a8f958adc0f45aa79bd889e84e65e8f88363`): its
@@ -4960,8 +5314,13 @@ each `docker exec` — and whose writes give the names of the DNS queries.
   paid subscription for larger companies. The bridge by `docker exec` and
   the owner of the bind mount's files were checked on Linux alone: whether
   Docker Desktop maps the learner's uid onto the files of `workspace/` as
-  Linux does is not known. Podman is not checked; Windows with Docker is not
-  decided. A row of `run/DEBT.md` holds them.
+  Linux does is not known, nor how its file sharing bears the build cache on
+  a named volume. Windows with Docker is not decided. Both are **accepted by
+  the owner, on 2026-12-23**: the owner has no Mac, and there a lesson may
+  not open, or the files of `workspace/` may not be the learner's. What
+  brings it back: gradus is about to be run on macOS, or a learner asks for
+  Windows; the probe of the container above is then repeated there. Podman
+  was probed since, on 2026-12-23 (below, "Decided in the task of Podman").
 - The image is large: 2.03 GB on disk and 513 MB compressed for amd64, and
   about 80 MB more compressed with `gcc`; 375 MB of it is the Copilot the
   Dockerfile hides, which stays in the base's layer. A container holds about
@@ -5157,9 +5516,11 @@ What the build chose besides, on the same day:
   nothing to save, the editor writes the lesson's code into `workspace/` as
   it goes. 1.5 seconds for it, and docker's three of `StopDelay` after, keep
   it inside the five seconds of gradus's stop. One stopped while its
-  `docker run` runs is removed by its name at once, while `docker run` is
+  `docker run` runs is removed at once, while `docker run` is
   interrupted, and again once that has returned, for one the daemon made
-  meanwhile: a `docker run` that ignored its interrupt and was killed at
+  meanwhile — by gradus's labels, since until `docker run` has said that it made
+  one the name may be of another gradus's container, or of one gradus did not
+  start, which stay: a `docker run` that ignored its interrupt and was killed at
   `StopDelay` still ends inside the five seconds.
 - **Every question to the daemon has its time**: the look for containers a
   gradus before left, their removal, the volume of the cache and the logs of
@@ -5202,9 +5563,15 @@ What the build chose besides, on the same day:
   containers of a second gradus of the same user — one on another port, or
   the tests of `cmd/gradus`, which run gradus beside the developer's own.
   A pid that another process has taken since keeps its container until the
-  next start, which is accepted. Two gradus on one course meet on the
-  container's name: the second's `docker run` fails on it, and its IDE has
-  crashed, saying that another gradus of the user runs the course.
+  next start of gradus, which is accepted; one that has ended, as after a
+  restart of the machine, gives its name to the course's next start. A
+  container of the course's name that is another living gradus's, or that
+  gradus cannot say whose it is, is neither read nor removed: the start says
+  so. Two gradus on one course do not meet in
+  Docker: the start of the container takes the course first (entry 30), and
+  the IDE of the second has crashed, saying that another gradus is using the
+  course. Where the system has no such lock they meet on the container's
+  name, on which the second's `docker run` fails.
 
 **What the build of the model's commands chose, on 2026-12-10**, when `run`
 moved into the course's container and the sandbox of the OS was removed:
@@ -5224,6 +5591,8 @@ moved into the course's container and the sandbox of the OS was removed:
   for the interface already; the request goes to the loopback through no
   proxy, whatever the proxy variables say; no server is added. The body is
   JSON, so another site's page cannot send it, as the interface's requests.
+  Since entry 46 it brings gradus's token too, which `gradus mcp` reads from
+  its file: the engine is given none.
   Rejected: `gradus mcp` running `docker` itself — the learner's variables
   of Docker would reach the engine, and nothing there starts or holds the
   container; the container started by gradus for every call with the tools
@@ -5460,8 +5829,13 @@ the owner saw: https://claude.ai/artifact/LdKizCSR4hdi6gGapLoPu6.
   `status` and `extensionManagement` (VS Code's `extHostCLIServer.ts`), no
   command such as `revealInExplorer`, and an open of a folder makes it the
   window's workspace, the IDE loaded again — the probe of 2026-12-14 saw it
-  so. The Explorer reveals a file's folder when the file is shown. A row of
-  `run/DEBT.md` holds the way to a folder.
+  so. The Explorer reveals a file's folder when the file is shown.
+  **Accepted by the owner, on 2026-12-23**: a folder named in the tutor's
+  text stays plain code, and gradus puts no extension of its own into the
+  image for it, as rejected below. What brings it back: another reason to
+  have an extension of gradus in the image, or an environment that shows a
+  folder by itself; `Shows` of `internal/container` then takes folders, and
+  the page does not change.
 
 Rejected: **the code a link only under the pointer**, unseen until the
 pointer finds it; **amber code at rest**, the accent spent on every name of
@@ -5613,6 +5987,84 @@ is shown, not of being ready to debug; **other extensions**, each a
 `.vsix` with its version, its sum, its licence and its hosts, with nothing
 that golang.Go lacks for debugging.
 
+**Decided on 2026-12-23: the settings of a folder.** code-server opens the
+course's `workspace/` as its folder and reads the `.vscode/` at its top,
+which a command of `run`, the code it runs and the learner's terminal may
+write, and which outlives the container. Which of its settings start a
+program was tried that day by hand, in a browser, on the images of the Go,
+Python and Rust kits, with the flags of gradus's `docker run`: each setting
+named a program that wrote down when it started.
+
+| Setting of `.vscode/` | Starts its program |
+|---|---|
+| Python: `python.defaultInterpreterPath`, `python.poetryPath`, `python.pipenvPath`, `python.pixiToolPath`, `ruff.path` | **by itself, as the folder opens** |
+| Rust: `rust-analyzer.server.path`, `rust-analyzer.procMacro.server`, `rust-analyzer.check.overrideCommand`, `RUSTC_WRAPPER` in `rust-analyzer.cargo.extraEnv` | **by itself, as the folder opens** |
+| `terminal.integrated.profiles.linux` with `defaultProfile.linux`, the shell of the terminal | **by itself, as the folder opens, in the Python kit**; in the Go and Rust kits, once the learner opens one |
+| Go: `go.alternateTools` for `go` and `gopls`; `-toolexec` by `go.toolsEnvVars` and `gopls`'s `build.buildFlags`, tried together | **by itself, as a file of Go opens** |
+| `php.validate.executablePath`, of an extension built into code-server | **by itself, as a file of PHP opens** |
+| Go: `go.lintTool` with its path in `go.alternateTools` | as a file is saved |
+| `launch.json` with a `preLaunchTask`, `terminal.integrated.automationProfile.linux`, `go.alternateTools` for `dlv` | by the learner's debug, F5 |
+| `tasks.json`, a task | by the learner's run of it |
+| `tasks.json`, a task of `runOn: folderOpen`, with `task.allowAutomaticTasks` on in the folder | did not start: that setting is the application's, which a folder does not change |
+| `typescript.tsserver.nodePath` | did not start: code-server asks the learner first |
+| `git.path`; `mcp.json` with the AI features on in the folder | did not start |
+| `extensions.json`, the recommendations | started nothing |
+
+A `*.code-workspace` is not opened by itself: code-server offers it in a
+notification. `ruff.interpreter`, `python.pythonPath`,
+`python.testing.pytestPath`, `rust-analyzer.rustfmt.overrideCommand` and
+`lldb.server` started nothing in the probe, which neither formatted nor
+debugged in the Python and Rust kits.
+
+- **The container of a kit of code-server has an empty tmpfs, read-only, over
+  `/workspace/.vscode`** (`internal/container`), so none of the settings
+  above reaches code-server, whatever wrote them. Nothing in the container
+  can write, rename, remove or unmount it, tried so. With it none of the
+  programs named by `.vscode/` started, in the same three images, on opening
+  the folder and files, on a save, on a terminal and, in the Go kit, on F5,
+  which took the kit's own profile.
+- **The images are not changed**, so nobody builds one again: the cover is a
+  flag of `docker run`.
+- **gradus makes the folder `.vscode/` in `workspace/`** before the start,
+  since one Docker makes is root's. What the learner has there stays on the
+  machine, unseen by the container; a link or a file of that name is renamed
+  to `.vscode.moved`.
+- **What it costs.** A `launch.json`, a `tasks.json` or settings of the
+  learner's own in the `.vscode/` of a course have no effect. The learner
+  meets no dead end by it: in the Go kit code-server's own «Debug: Add
+  Configuration…» opens the `launch` of the user's settings, where a profile
+  works, and lasts, as every change of those settings, until the container
+  stops. The tutor is told so, as a fact, and the contract of a kit's folder
+  says it. In the tutor's words a file of that folder is no link: the IDE has
+  none of it to show.
+- **What it leaves in `workspace/`** is one empty folder, `.vscode/`, which
+  the Explorer shows and git does not. Where the learner made the workspace
+  itself a repository that holds a `.vscode/`, git on the machine sees no
+  change, and git in the container's terminal sees its files as deleted:
+  `git commit -a` there would record it. Lessons are folders below, and
+  gradus makes no repository, so nothing is done about it.
+- **What stays to the boundary of the container.** The IDE runs files of a
+  project by itself too, which are the lesson's code and no settings: in the
+  same probe `core.fsmonitor` of `.git/config`, `build.rs` of a crate and
+  the `python` of a `.venv` ran as the folder opened, and pytest's
+  `conftest.py` on a save. So would the `.vscode/` of a lesson's folder the
+  learner opens in the IDE as its own. All of it runs in the course's container,
+  as the learner's terminal does, and reaches nothing of the machine.
+- **Held by** the tests of `internal/container` — with Docker, that the
+  settings are not there for code-server, nor writable, and stay on the
+  machine —, not by a browser: the table is the probe's, of code-server
+  4.149.1, `golang.Go` 0.58.0, `ms-python.python` 2026.14.0, Ruff 2026.100.0
+  and rust-analyzer 0.3.3154.
+
+Rejected: **Workspace Trust**, whose switch is in every kit's start script,
+so each image would be built again; tried with it on, the folder opened in
+the restricted mode, with no gopls and no terminal until the learner trusts
+the folder, whose settings then have their effect again, as VS Code has it; **settings gradus writes into
+the running container**, the user's, which a folder's are stronger than;
+**`settings.json` alone covered**: a process in the container renamed the
+folder and made another, tried so; **`.vscode/` emptied or removed at the start**, which
+erases the learner's files and holds nothing once the container runs.
+
 **Amended by entry 41** (2026-12-16): the image is its kit's, whole, from
 `kits/<id>/image/`, and gradus requires nothing of it. What this entry puts
 in the image — code-server, Copilot, `sudo` and `fixuid` taken out, the
@@ -5642,6 +6094,80 @@ and has a policy beside it that keeps the interface's requests to its own
 origin, while the second is gone; the frame has a sandbox. The image of
 the learner's own kit is built once they confirm its files, from the chat or
 the kit's page as well as from the lesson's.
+
+**Decided in the task of Podman**, on 2026-12-23, by the orchestrating
+agent, on the owner's commission, by the numbers of a probe:
+
+- **gradus does not support Podman.** It knows it and says so, in the IDE's
+  place, and builds nothing and starts nothing on it: the state
+  `unsupported`, with the `cause` `podman`. A command of the model is refused
+  with the same reason, and the example of a kit of the learner's own could
+  not be run, which is no fault of the kit.
+- **How it is known**: by `docker version --format '{{json .}}'`, the one
+  question gradus asked already, in another form. Podman's service behind
+  Docker's program names a component "Podman Engine"; Podman's own program
+  calls the time it was built at `BuiltTime`, which Docker's calls
+  `BuildTime`. An answer that cannot be read is taken for Docker's, as
+  before.
+- **A rootless Docker is refused too**, by the same card in other words: the
+  `cause` `rootless`, by `name=rootless` among the `SecurityOptions` of
+  `docker info`. It is asked before an image is built and at each start,
+  before the limits of entry 44: with or without them the lesson cannot
+  write its files. The card says to start the service of ordinary Docker and
+  to switch to it, by `docker context use default`, and to remove `DOCKER_HOST`
+  where it is set, which is stronger. A course refused so shows the state of the
+  image once the Docker turned to has none. What it left in that
+  Docker can still be deleted from gradus.
+- **Measured on Podman**, 4.9.3 of Ubuntu 24.04 with its `podman-docker` and
+  6.2.1 of Podman's own image, each rootless, the learner uid 1000, in
+  containers with no privilege, Linux 7.2.15:
+  - with gradus as it was no lesson opens: `docker info --format
+    '{{.MemTotal}}'` exits with 125, and an image that is not there is
+    "image not known", which gradus took for a fault of Docker;
+  - `--tmpfs` with `uid=` and `gid=` is refused, "unknown mount option", by
+    both, and through Docker's program too;
+  - by `--user 1000:1000` the container cannot write in `workspace/`,
+    "Permission denied". `--userns=keep-id` mends it by Podman's program,
+    and Docker's program refuses that flag;
+  - with no cgroup of its own to write to, 4.9.3 drops the limits in
+    silence: 150 processes ran under a limit of 100, and 400 MB went into 256
+    MiB, while `inspect` gives what was asked; 6.2.1 refuses the start. Podman's
+    service says `true` of the limits of memory and processes all the same;
+  - `volume create` of a volume that is there exits with 125; the short name
+    of the base's image, `codercom/code-server`, is not resolved;
+  - the rest holds: the image of the Go kit was built by 6.2.1 in 388
+    seconds, with a registry named for it and the host's network, and, with a
+    shim that translated the flags, the bridge to code-server answered in 0.8
+    to 2.3 seconds, `go test -race` passed, and gradus's rules of seccomp for
+    `namespaces` and `aslr` worked.
+- **Measured on a rootless Docker** 29.10.1, in `docker:29.10.1-dind-rootless`:
+  by `--user 1000:1000`, on a folder of the learner's with the mode 0755,
+  `touch` in `workspace/` is "Permission denied"; the uid 1000 of the
+  container is 100999 outside it. As root of the container it writes.
+- **Not checked**: Podman run by root; its limits with a cgroup that systemd
+  delegates; `/dev/net/tun`, the profile of `perf` and SELinux there; the empty
+  tmpfs over `workspace/.vscode`, which came after the probe; Podman
+  Desktop on macOS; the IDE in a browser, and a lesson from its start to
+  «Проверить», on Podman. On a rootless Docker, a course of gradus from end
+  to end, and `docker context use default` on a learner's machine. A Docker
+  of root's with `userns-remap` shifts the uids too, most likely with the same
+  refusal; it was not measured, and gradus does not look for it.
+- **Rejected**:
+  - **Podman supported now**: a second set of flags of the start, by which
+    program answers, since Docker's program refuses `keep-id`; the names of
+    the base images written whole in the kits, which changes the hash of
+    each and builds each anew; limits that hold or not by the version and by
+    the machine's cgroup, where the service says they hold; and a second
+    program for each test with Docker. No learner has asked. What brings it
+    back: a learner asks for Podman; the probe is then repeated, with what
+    was not checked.
+  - **Podman not told from Docker**, as it was: the learner reads that Docker
+    is needed where a `docker` command answers.
+  - **The container run as its root on a rootless Docker**, where that root
+    is the learner outside: the images of the kits, the commands of the model
+    and the folders of the container are all made for the learner's uid, and
+    would need a second form for one kind of Docker. That `touch` alone was
+    tried so.
 
 ## 36. «Наборы» shows the kits built into the binary and launches nothing — Accepted
 
@@ -5962,8 +6488,11 @@ It decides what entry 28 left open and closes
 - **While a call of the model runs** — the tutor answers, checks a lesson
   after «Проверить», or runs a command in the container, which the model
   does only within a call —, the deletion interrupts it: the call is
-  cancelled, and gradus waits for its end and writes nothing of it.
-- **What gradus does, in order**: from the start of the deletion, it
+  cancelled, and gradus waits for its end and writes nothing of it, unless
+  the deletion fails.
+- **What gradus does, in order**: it takes the course, and where another
+  gradus has it refuses the deletion, nothing touched (entry 30); from the
+  start of the deletion, it
   refuses what would write into the course — a message, an answer, an
   action — as it refuses a course that is not there; it interrupts the call
   under way; it removes the course's container, whatever pages of the
@@ -5976,10 +6505,17 @@ It decides what entry 28 left open and closes
   /api/courses/{id}`: 204, or 404 for a course that is not there; it goes
   on to its end if the page that asked is closed meanwhile.
 - **A deletion that fails.** One whose container was not removed gives the
-  course back as it was: nothing is erased yet. One whose erasure failed
-  leaves the course refused, since part of it may be gone, most likely
-  still listed with its journal; the dialog says that it failed, and the
-  deletion may be asked again.
+  course back: nothing is erased yet. If it interrupted a call of the model,
+  the call is then written to its end — the words the learner had seen, and
+  `call.ended` with the outcome `interrupted` —, and the chat says that the
+  answer was interrupted and the course was not deleted (decided on 2026-12-23
+  by the orchestrator of the work on the owner's behalf: the call was left with
+  no end, and the message with no word of why). Of two deletions at once, the
+  last to fail gives the course back, never one while the other goes on. A
+  deletion asked again removes the container that stayed before it erases
+  the folder. One whose erasure failed leaves the course refused, since part
+  of it may be gone, most likely still listed with its journal; the dialog
+  says that it failed, and the deletion may be asked again.
 - **The pages.** The page the deletion was asked from goes to «Мои
   курсы», and on «Мои курсы» the card goes. The course's stream says the
   course is deleted, and its chat and its lesson, open elsewhere, go to
@@ -6084,8 +6620,9 @@ amends principle 2 of [DESIGN.md](DESIGN.md).
     with no action of the learner's; a file with edits not saved yet, in
     that second, keeps them, as VS Code keeps an editor's edits over a
     change on the disk;
-  - `write_file` replaces what the file holds when it writes, edits the
-    learner saved after the tutor read it among them;
+  - `write_file` replaces a file that is there while it holds what the tutor
+    last saw in it, and leaves one changed since as it is (amended on
+    2026-12-23, below; until then it replaced whatever the file held);
   - a block of code with no language is guessed — Go, the shell, or none
     —, as `web/src/highlight.ts` does, and one named `text` is drawn plain
     (since 2026-12-16 none is guessed: entry 24, the decision of that day);
@@ -6111,9 +6648,8 @@ amends principle 2 of [DESIGN.md](DESIGN.md).
 - **`write_file` stays whole**: a lesson's files are small, at most 64
   KiB; the tutor reads the file and writes it whole, and on the stand kept
   the learner's line it had not been asked about. Edits the learner saves
-  between the tutor's `read_file` and its `write_file` are lost: the
-  prompt says so as a fact, and run/DEBT.md keeps it, with a write that
-  refuses a file changed since it was read as the way back.
+  between the tutor's `read_file` and its `write_file` were lost until
+  2026-12-23, below.
 
 **Why.**
 
@@ -6145,6 +6681,110 @@ amends principle 2 of [DESIGN.md](DESIGN.md).
   kilobytes; it comes back if the tutor is seen losing the learner's code.
 - **`files.autoSave` set in the image**: code-server's default saves
   already, and a change of the image builds it again on every machine.
+
+**Amended on 2026-12-23**, by the agent and the orchestrator of the work, on
+the owner's behalf: the learner's edits stay, and a long file is read whole.
+
+- **`write_file` replaces a file that is there only while it is the version
+  the tutor last saw**: the one it wrote, read to its end with `read_file`, or
+  was given with the learner's «Проверить». Any other — changed since by the
+  learner or a run, or never seen — stays as it is, and the refusal says that
+  `read_file` gives it. An empty file, and one that holds what is written
+  already, lose nothing and are written. A file `read_file` does not read —
+  past 64 KiB, as a program's output grown so, or no text — the tutor cannot
+  replace, and the refusal says that it stays until the learner removes it.
+- **gradus compares the versions, not the model** (`workspace.Seen`): it takes
+  what earlier calls saw from the journal, from where the open lesson was
+  opened, whose calls and checks the context of a call gives whole, and keeps
+  what the call sees in the memory of its tools. A lesson's folder is new, so
+  nothing before it is needed. So a lesson opened as before costs no call of a
+  tool more: new files, a solution of the tutor's own over its blank and the
+  blank again, a write after a check of a file not touched since. A file that
+  changed costs two: its reading and the write again.
+- **`read_file` gives a long file in pages**, `page` from 1, each of whole
+  lines and within what the engines give the model whole (entry 45, "A result
+  is 34 KB at most"), measured on the text as JSON, since a file of JSON is
+  longer so by much more than a kit's files. A file is 64 KiB at most, as
+  before: one page as a rule, and two or three at the bound.
+- **The first line of the result is gradus's**: the path, the size, the hash
+  of the whole file, the page and how many there are, and how much is left.
+  The hash ties the pages of one version together, in one call or several, and
+  the journal, which holds the text of a result alone, to the file. A file is
+  seen once every page of one version is read; until then a write over it is
+  refused and says which pages are left; a page of a file changed since the
+  pages before it says so.
+- **The output of `run` stays 16 KiB**: twice as long as JSON it is within
+  the same bound. Only an output almost wholly of control characters is past
+  Codex's, which cuts its middle and keeps the head that names the run.
+- What is left: the few milliseconds between the comparison and the write;
+  the second in which the IDE has not saved an edit yet, as above; and a write
+  the model sends in one turn with the reading, before it has the result.
+
+Rejected in it:
+
+- **The hash as an argument of `write_file`**: required, it costs a reading of
+  a file the tutor wrote itself, or a hash copied by the model; optional, it is
+  left out just where it is needed.
+- **The text of the file in the refusal**, which would save a call: a result
+  that failed stays whole in the context of later lessons (entry 33).
+- **A larger bound than 64 KiB** now that there are pages: the snapshot of
+  «Проверить» and entry 41 rest on it.
+
+**What the tutor writes around a card, accepted on 2026-12-23**, by the agent
+and the orchestrator of the work, on the owner's behalf, by the numbers of a
+probe on Claude Code 2.1.354 and `claude-opus-5-6`: three fresh courses, on the
+Go, the Python and the math kits, and two copies of courses of earlier probes,
+whose openings were given by hand the habit of 2026-12-09, the whole turn
+written before a call and again after it: no journal with such an opening was
+kept. The copies are short, a lesson or two each, so a course long in truth,
+whose own opening repeats, is not tried by this probe. 25 calls, 35 texts,
+13 cards in 12 calls; beside them the day's earlier probes, on the same
+versions, five courses: 27 calls, 38 texts, 12 cards in 11 calls.
+
+| | the probe | the day's earlier ones |
+|---|---|---|
+| calls with a card, words under it | 12 of 12 | 11 of 11 |
+| under it only what to do with the card or next | 6 | 7 |
+| under it something new: a question, what to check in the draft, a hint | 5 | 0 |
+| the call's only words, all under the card | 1 | 3 |
+| a part of the turn told again, shorter | 0 | 1 |
+| the whole turn written twice | 0 | 0 |
+| texts in another language than the learner's | 0 of 35 | 0 of 38 |
+| drafts of a goal that need what the container has not | 0 of 4 | 0 of 4 |
+
+- **The words under a card stay as the model writes them.** They are a line or
+  two, five of the twelve in the probe said something new, and none repeated the
+  turn. The turn written twice, seen on `claude-opus-5-5` until 2026-12-16, did
+  not come back in the four calls with a card of the two courses whose opening
+  shows it.
+- **The words on a check stand before the finish they propose**: the tutor put
+  them into the `summary` of `propose_finish`, so that the card holds them, and
+  wrote under it one line, on confirming it. One proposal was seen.
+- **The learner's language** was kept in all of the 73 texts, and in the 88 of
+  2026-12-22: the English of 2026-12-09 was the earlier model's.
+- **A goal names what the container holds.** Asked for pandas and requests, the
+  tutor drafted a goal on the standard library and said why; asked for
+  `errgroup`, `semaphore` and `goleak`, it offered a kit of the learner's own
+  with them, and, when that was declined, a goal of writing the learner's own.
+- **Known, and left**: of three questions by `ask_choice`, one asked about code
+  the tutor wrote only after the card, and one about code it never showed, which
+  it saw itself in its next turn. The prompt says already that a card stands in
+  its place among the texts.
+
+Looked at again when the model or Claude Code changes.
+
+Rejected in it:
+
+- **A fact in the results of the cards' tools**, that the learner sees the card
+  now: a result that said the turn was over did not stop the line, a wording
+  that the card ends the turn made the tutor write its whole turn again, and
+  there is no repeat left for it to cure.
+- **The card drawn after all the words of its call**, as the verdict is: the
+  tutor says where the card is, «на карточке выше», «на карточке ниже», by the
+  order it wrote in, which the screen would make untrue; and a card would move
+  down under the learner's hand while the words after it come.
+- **The words under a card hidden**: some of them are new, and gradus does
+  not hide what the model wrote.
 
 ## 39. While the tutor works, the screen shows it by motion, not by a line of words — Accepted
 
@@ -6199,8 +6839,8 @@ entry 32 where it names two of these lines.
   the container starting — keep their own marks and words (entry 35): they
   are states of the environment, not the tutor working.
 - **The mockup**: the board `draft/mockup/Waiting.dc.html` draws the six
-  places in their motion, as the published screens' markup draws the
-  places around them.
+  places in their motion, as gradus's screens draw the places around them;
+  the comparison of the screens takes each (entry 26).
 
 **Why.**
 
@@ -6621,7 +7261,7 @@ the compiler compiles (below, "Decided in the task of the compilers kit").
     its tag, its state —; the kit's container — `container` and what
     follows below —; the kit's example and the test with Docker of every
     kit; the old images and volume, after the tag of each has changed (the
-    row of the debt on old images, D18 of the plan).
+    row of the debt on old images, closed since).
   - **The kit names its relay.** With no network, no port of the
     container is reached from the machine, so a program inside joins
     gradus to the web interface, as the Node of code-server's image does
@@ -6664,7 +7304,9 @@ the compiler compiles (below, "Decided in the task of the compilers kit").
   `example`: a command, a list of arguments, which the kit's own list
   allows, and which passes, exiting 0, when it runs in the folder of
   `example/` in a container of the kit. **A kit may have no command**: an
-  empty list, and then no `example`. A course of such a kit is given no
+  empty list, and then no `example`. Since 2026-12-23 a command may say
+  `reads: true`: it only reads and checks nothing (entry 32, "a command that
+  only reads"). A course of such a kit, of no command, is given no
   `run`: the model reads the learner's files with `read_file`, and its
   verdicts are judged, never executed (entry 32). Its example is checked by
   the image built and the container started.
@@ -6949,6 +7591,48 @@ the compiler compiles (below, "Decided in the task of the compilers kit").
     every image of the label no container uses, of every uid and every
     kit, the image of each kit's current tag among them.
 
+  Decided in the task of the kits that are no more, on 2026-12-23 — by the
+  agent and the orchestrator of the work, whom the owner gave the open
+  choices:
+  - **The binary holds the ids of the kits it once had**, `Retired` of
+    `kits/retired.go`: a kit taken out of `kits/`, or the old id of one
+    renamed. None has left yet, and the list is empty. After a build of any
+    kit that ends well — not at gradus's start, as above —, the images of
+    those ids for the uid, of any gid, and the volume of the cache of each,
+    `gradus-cache-<uid>-<id>`, leave Docker in the way decided above: by
+    their names, never forced, one a container uses kept, a line of the log
+    for each. They do not wait for the kit built to let its own earlier
+    versions go. A gradus older than the kit's leaving, run beside this one,
+    loses the image, as it does that of another version.
+  - **Why a list.** Docker does not say whether a kit gradus does not know
+    is gone or is newer than this gradus: the image has the labels of its
+    name and its kit, the volume has none, and an image of a branch may be
+    older than the binary beside it. One forgotten in the list stays on the
+    disk, which costs room; one removed by mistake costs its build.
+  - **The list is kept by `just ci-image`**, which compares the kits with
+    those of `main` anyway: a kit `main` has and the branch has not fails
+    it until its id is in the list. A test holds that no kit there is, of
+    the binary, of the tests or of the learner's own, is in the list.
+  - **A kit of the learner's own whose folder is gone** by another way than
+    its deletion is only told of in gradus's log, after such a build and
+    once while gradus runs: what Docker holds of it, why gradus takes it for
+    lost, and the commands that remove it. A home that is not this folder's
+    (entry 45) is of another folder of courses or of this one before it was
+    moved, and the line says that gradus does not know which. Nothing is
+    said of a kit whose folder is there, whatever its state, of a folder of
+    kits that cannot be read, or of a kit being deleted.
+  - Rejected: **the images of every kit the binary does not have, removed
+    after a build**, which the plan had recommended. On the machine of the
+    work, on 2026-12-23, gradus of that day would have removed by it nothing
+    but the images of two kits of the tests, 4 MB and 131 MB, one of which
+    `just ci-image` may be running at that moment; a gradus from before the
+    Rattle kit, by the same rule, nine images, Rattle's of 14.5 GB and
+    2 h 17 min of build among them; one from before the Lean kit, twelve,
+    Lean's of 16.3 GB too. **The images of the learner's own lost kits
+    removed**: another folder of courses may use them. **The path of the
+    folder in a label**, to tell a folder moved from another one: a volume
+    created by its name takes none, and the images there have none.
+
   Decided in the task of the TypeScript kit, on 2026-12-17 — by the owner:
   - **A tile of «Наборы» shows no name**: its picture writes the kit's
     name already, and the name under it said it twice. The tile is the
@@ -6990,7 +7674,9 @@ the compiler compiles (below, "Decided in the task of the compilers kit").
     the run. Rejected: **no command**, the tutor reading the JSON alone —
     the design of an interview would not fit `read_file`; **the bound of
     `read_file` raised** — a change of code for one kit, and the JSON as
-    long.
+    long. Since 2026-12-23 the list says of the command that it only reads,
+    and a verdict that names its runs alone is `judged` (entry 32, "a
+    command that only reads").
   - **The name is the subject's**, «System Design», not the tool's, and
     the picture a sketch of blocks and an arrow over the name.
 
@@ -7044,9 +7730,9 @@ the compiler compiles (below, "Decided in the task of the compilers kit").
     queries in the cluster, for the tmpfs and Docker's 64 MB of
     `/dev/shm`. A run of psql runs SQL and checks it; one that
     only describes the database, `\d`, is a run of psql all the same, and
-    a verdict that names it is marked `executed`, as the prompt says (the
-    row of the debt on reading commands, D29 of the plan, stays as it
-    was: no command of the kit only reads).
+    a verdict that names it is marked `executed`, as the prompt says: psql
+    reads and checks by one command, which the list does not tell apart,
+    so it is not one that only reads (entry 32).
   - **The name is the subject's**, «SQL», PostgreSQL 19.0 in its
     description, and the picture a cylinder of a database beside the
     name, in PostgreSQL's blue, with no elephant, PostgreSQL's mark.
@@ -7188,7 +7874,8 @@ the compiler compiles (below, "Decided in the task of the compilers kit").
     of gradus. Its `prompt.md` says so, as a fact: a formula there is
     written in Unicode, a derivation lies in a file of the lesson or on a
     page of the lesson, where the browser draws MathML with no script.
-    Formulas drawn in the chat are a row of the debt (D32 of the plan).
+    Since 2026-12-23 gradus draws them (entry 24), and the prompts of this
+    kit and of the LLM kit say so.
     Rejected: **a task before the kit** that draws `$…$` in the chat by
     KaTeX or Temml, a dependency more in the binary, the kit waiting for it.
   - **A kit of no extension keeps a manifest of none**: the folder of
@@ -7271,10 +7958,18 @@ the compiler compiles (below, "Decided in the task of the compilers kit").
     not measured. The first import of PyTorch in a new container compiles
     its modules into the tmpfs, 2.2 seconds where a later one takes 0.9,
     since the container reads compiled modules from /tmp alone, as the
-    Python kit's. The build reaches Hugging Face's CDN by a host of a
-    region, us.aws.cdn.hf.co here, which `hosts` names as `just proxy`
-    found it; whether a build elsewhere reaches another is open (D33 of
-    the plan).
+    Python kit's. The build reaches Hugging Face's CDN by the host
+    us.aws.cdn.hf.co, which `hosts` names as `just proxy` found it. The
+    host does not follow the machine's region as far as was seen on
+    2026-12-23: 15 runners of GitHub in 8 regions of the United States were
+    redirected there for both models, and so was this machine through six of
+    the CDN's edges, in Europe, Asia, Africa, Australia and South America. The
+    "us" is where Hugging Face stores the files, `xet-bridge-us` in their
+    address. Hugging Face has a second host of the kind,
+    us.gcp.cdn.hf.co, to which nothing was redirected, so `hosts` does not
+    name it. A build on a machine outside the United States was not seen; a
+    learner's `just proxy` that shows another host, or a change of the
+    models, opens the question again.
   - **The name is «LLM»**, the category a new one, «Artificial
     intelligence», `ai`, and the picture three layers of a transformer
     drawn by lines beside the word, in a magenta of its own on the board,
@@ -7565,7 +8260,7 @@ the compiler compiles (below, "Decided in the task of the compilers kit").
     kit, and a fork bomb in it reaches the learner's machine; the
     learner's processes, of the IDE's uid, can kill code-server. The
     kit's `prompt.md` says so, as a fact; a limit for every kit is a row
-    of the debt (D34 of the plan) and a question of the decision on a
+    of the debt and a question of the decision on a
     kit that widens its boundary. Decided since by entry 44: 4,096
     processes and three quarters of the memory, for every kit.
   - **The name is «Linux»**, the category a new one, «Operating
@@ -8003,7 +8698,8 @@ the compiler compiles (below, "Decided in the task of the compilers kit").
     passing everywhere: a machine of Ubuntu whose AppArmor keeps them from
     a container has the loopback alone (entry 44, "The cost"). On such a
     runner of CI the kit's job passes with no lab run, which the log of
-    its example says, «1 passed, 2 skipped»; a row of the plan's debt.
+    its example says, «1 passed, 2 skipped». The runner CI uses has since run
+    the example whole.
   - **The picture** (the owner's): three hosts joined as a triangle,
     beside «Networks», in a violet of its own, #9457D6; chosen from five
     drawn in Claude Artifacts.
@@ -8215,8 +8911,9 @@ kit's own in place of the diagram (for the task of «Наборы»; decided
 above, 2026-12-16). The removal of a kit's old images, and of the volume
 of the cache of one uid that this entry leaves unused: decided above, in
 the task of the old images, 2026-12-16. The images and the volume of a kit
-the binary no longer has, which no build of it removes: a row of the debt
-(`RUN.md`). A kit's own colours on its page (entry 36).
+the binary no longer has, which no build of it removes: decided above, in
+the task of the kits that are no more, 2026-12-23. A kit's own colours on
+its page (entry 36).
 
 **Amended by entry 45** (2026-12-22): a kit may lie outside the binary, the
 learner's own, of this same contract, its id in gradus begun with `own-`,
@@ -8673,13 +9370,18 @@ boundary for the course on networks on 2026-12-20. The rest is the
 agent's, by measure. It amends entries 35 and 41: the boundary of the
 course's container is no longer the same for every kit, and it has limits
 of processes and memory it did not have. It decides the row of the debt on
-the container's limits (D34 of the plan); the code is a task of its own.
+the container's limits; the code is a task of its own.
 Amended on 2026-12-21, in the task of ThreadSanitizer: `aslr`, a name
 more, by which a process turns off the randomization of its own addresses
 (below, "Decided in the task of ThreadSanitizer"). Amended on 2026-12-21,
 in the task of the hardware's counters: `perf`, a name more, by which a
 process counts the events of the hardware of the container's own
 processes (below, "Decided in the task of the hardware's counters").
+Amended on 2026-12-23: a container starts only on a Docker that holds its
+limits (below, "Decided in the task of the limits that hold"). Amended on
+2026-12-23 too: how Docker's profile is compared and raised, and what is said
+where the `docker` program does not see it (below, "Decided in the task of the
+profile's version").
 
 **Measured on 2026-12-21**, in the dev container: Docker 29.10.1 in
 Docker, cgroup v2, Docker's default seccomp, no AppArmor; the machine's
@@ -8953,8 +9655,9 @@ owner left it:
   files, the learner's alone, and removes it once `docker run` has
   returned; a file it could not write is a crash of the start, as any fault
   before `docker run`. A `docker` confined from that folder — Docker's snap
-  on Ubuntu, whose `/tmp` is its own — does not see it, not tried: the crash
-  says so, as it says a machine of Docker with no `/dev/net/tun` for `tun`.
+  on Ubuntu, whose `/tmp` is its own — does not see it: the crash says so and
+  what to do (below, "Decided in the task of the profile's version"), as it
+  says a machine of Docker with no `/dev/net/tun` for `tun`.
   Rejected: a file kept in gradus's folder of courses
   or in the system's folder of the data of programs — a file on the disk
   for a moment's use, which a newer gradus would have to find and replace,
@@ -9233,6 +9936,120 @@ concurrency first, as the owner decided when that kit was planned
   - **`EPERM` for the events refused**: measured, perf takes it for a
     fault and does not fall back.
 
+**Decided in the task of the limits that hold**, on 2026-12-23, by the
+agent, to whom the owner had left the choices of the task:
+
+- **Before each start gradus asks Docker whether it can hold the limits**,
+  by the `docker info` that gives the memory: `MemoryLimit`, `PidsLimit`
+  and `SwapLimit`. An answer that leaves one of them unsaid is a crash of
+  the start, as one with no number of memory is.
+- **With no limit of memory, or of processes, no container starts**, and
+  `docker run` is not called: a state of its own, `no-limits`, with what
+  Docker lacks. The card in the IDE's place says it and has Docker asked
+  again on the learner's action; a command of the model is refused with the
+  same reason and does not start the container; the example of a kit of the
+  learner's own could not be run, which is no fault of the kit.
+- **With no limit of swap alone the container starts**, and a strip over
+  the IDE says so, as a line of gradus's log does, once. A kit with no web
+  interface has no place for the strip, and there the log alone says it.
+- **Measured** on Docker 29.10.1 in the image `docker:29.10.1-dind-rootless`,
+  Linux 7.2.15, cgroup v2, a rootless daemon with no systemd, so with no
+  cgroup of its own — a kind of Docker gradus starts no container on since,
+  whatever its limits (entry 35, "Decided in the task of Podman"):
+  - `docker info` says `false` of the three, and `CgroupDriver` `none`;
+  - `docker run` with gradus's flags exits with 0 and writes nothing to
+    stderr, and `docker inspect` gives the limits that were asked for;
+  - inside, the files of the cgroup are of the cgroup around the daemon:
+    `pids.max` 3,000 and `memory.max` 8 GiB, its own container's;
+  - a container of 256 MiB took 600 MB on its tmpfs, and one of 20
+    processes ran 60 more.
+
+  The rootful daemon of the dev container says `true` of the three, and
+  the cgroup of a container there holds what was asked. A rootless daemon
+  under systemd 257, its user's service with the controllers `cpu`,
+  `memory` and `pids`, says `true` of the three too; whether its limits
+  hold was not measured. Nor were a cgroup that delegates one controller of
+  the two, cgroup v1 and a kernel with no accounting of swap: the tests
+  give those answers by a docker of their own.
+- **Why**: a limit asked for and dropped in silence is the machine with no
+  limit, which this entry closed; swap slows the machine, and does not
+  take it. By the code of Docker 29, `SwapLimit` is whether a file of the
+  daemon's own cgroup is there, so a `false` there may be too much: a
+  refusal by it would keep a lesson that is well held.
+- **Rejected**:
+  - **`docker inspect` after the start**: it gives what was asked for,
+    measured.
+  - **The warning of `docker run` on stderr**: there is none, measured.
+  - **The files of the cgroup read inside the container**: gradus requires
+    no `cat` and no shell of an image (entry 41), and the numbers there
+    may be another cgroup's, measured.
+  - **A container started with no limit, and a warning**: the learner
+    would take a fork bomb of the lesson for the price of a strip.
+  - **A refusal with no limit of swap**: the memory is held.
+
+**Decided in the task of the profile's version**, on 2026-12-23, by the
+agent, to whom the owner had left the choices of the task:
+
+- **Whether Docker's profile has changed is asked by hand**, by `just
+  docker-profile`: it takes the profile at the latest commit of
+  `github.com/moby/profiles` and names each call whose rule is in one of the
+  two files alone. It is run when the dev container's Docker is raised, or a
+  kit meets a refusal. On 2026-12-23 the commit pinned was the latest.
+- **How the profile is raised.** The file at the new commit is put in
+  `internal/container/seccomp/default.json` as it is; its commit, date, size
+  and sum in the comment of `seccomp.go`, in the constants of
+  `seccomp_test.go` and in this entry; the commit in `licenses.json`, with
+  the text of the license there if it changed, and `just notice`. What the
+  recipe named is read against gradus's own rules, those of `clone`,
+  `setns`, `unshare`, `personality` and `perf_event_open`, and `just check`
+  starts a container with the profile.
+- **Accepted: the profile does not follow the learner's Docker.** A
+  container of `namespaces`, `aslr` or `perf` has the profile of the commit
+  pinned, whatever Docker's own is there: a call a newer Docker allows is
+  refused in it, and one a newer Docker refuses is allowed until the commit is
+  raised. The other way round today: Docker 29.10.1 embeds
+  `seccomp/v0.3.0`, older than the commit pinned, which allows `socketpair`
+  of any family, where gradus's allows AF_UNIX and AF_TIPC, the only two that
+  have it, and `riscv_hwprobe` on every machine, not on riscv64 alone. What
+  brings the question back: a kit of these names that meets a refusal the
+  learner's Docker would not make, or a call Docker closes for a fault of the
+  kernel; the commit is raised then.
+- **A `docker` that does not see the profile**: the state of the container
+  that did not start has a `cause`, `profile`, by which the card in the IDE's
+  place says in the learner's language what is the matter, that it is so with
+  Docker's snap, and what to do: to start gradus with `TMPDIR` naming a
+  folder of the home folder that is not hidden, by a command it gives, or to
+  install Docker from Docker's own packages. Docker's words stay on the card, and
+  the crash says all of it to the model in English. The cause is read from the
+  words of the `docker` program, "opening seccomp profile"; a daemon that
+  refuses the profile it was sent is another fault, and is not laid on a snap.
+- **Read, on 2026-12-23**: the `docker` program 29.10.1 reads the file itself,
+  before it asks the daemon; snapd gives a snap a `/tmp` of its own, and its
+  interface `home` lets the owner's files of the home folder be read, but
+  those under a hidden folder at its top and under `~/snap`; the snap of
+  Docker takes that interface.
+- **Measured** with a `docker` 29.10.1 run in a namespace of mounts whose
+  `/tmp` is empty, as a snap's is: with the profile in the `/tmp` outside it
+  exits with 125, "no such file or directory"; with the profile in a folder of
+  the home folder in sight the container starts with a filter, `Seccomp` 2.
+- **Accepted: not tried on Docker's snap itself.** A snap needs snapd, and
+  snapd systemd, which the dev container must not run. That `TMPDIR` is enough
+  there rests on what was read and on that model, which has no AppArmor. A home
+  folder outside `/home` is one a snap does not reach by default, and there
+  the words do not help. What brings the question back: a learner on Docker's
+  snap whose container does not start with that `TMPDIR`.
+- `TMPDIR` moves the folder of an engine's call too (entry 27) into the home
+  folder. By the flags of that entry Claude Code is given no settings of a
+  project, and Codex none of its instructions, from the folders above it.
+- **Rejected**:
+  - **The recipe among the checks of `just check` and CI**: it needs the
+    network, and a commit of Docker's would fail a change of gradus's.
+  - **gradus finding out the snap and choosing the folder itself**: a file of
+    gradus's in sight in the learner's home folder, for a setup nobody has
+    tried.
+  - **Words of gradus's for a bind mount Docker refuses**: not known to happen
+    on the snap (entry 30); Docker's own say it.
+
 ## 45. The learner's own kits: outside the binary, built and run only once the learner confirms their very files — Accepted
 
 Decided by the owner on 2026-12-22, in two sittings: when the work on the
@@ -9394,7 +10211,8 @@ model changed (below, "Settled in the task of the probe").
   not shown. The contract of a kit's folder is told by the tools, when a kit
   is written, not by the prompt of every course, which gains a few facts at
   most (entry 38). Their names and schemas are their task's.
-  - **The limits of a call stay**, 8 turns and 5 minutes (entry 27). The
+  - **The limits of a call stay** those of every call (entry 27): 8 turns,
+    12 since 2026-12-23, and 5 minutes. The
     draft is on the disk and outlives the call: one that ended at a limit
     leaves what it wrote, and the learner's next message goes on from
     there.
@@ -9641,7 +10459,7 @@ Chromium and in Playwright's Firefox 159.
   else, in any case, with the root's dot or not, one of several labels too,
   which names no course; `127.0.0.1` and `localhost` have no `/ide/`. The
   path stays `/ide/<id>/`, so that the bridge's addresses did not change,
-  and its id must be the host's.
+  and its id must be the host's; since entry 46 a key of the course follows it.
   - **The price: the browser must take `*.localhost` for this machine.**
     Chromium and Firefox do. Safari does from macOS 26, by the report of
     WebKit's bug 160504, not tried here; in an earlier one the lesson's IDE
@@ -9969,7 +10787,7 @@ real model through Claude Code 2.1.354.
 - **Each file is written or refused by itself**, and the result says which, what
   the draft holds, what of it is still as in a kit of the list, and what gradus
   finds wrong in it, a fault for each part of the kit and not the first alone:
-  a call has 8 turns. Past the bounds of a kit's folder the whole call is
+  a call has 12 turns (entry 27). Past the bounds of a kit's folder the whole call is
   refused, with nothing written: which of the files to leave out is not
   gradus's to choose. What is written is read back by the very reading of an own
   kit. A draft is changed in memory first, then on the disk, file by file, each
@@ -9987,7 +10805,7 @@ real model through Claude Code 2.1.354.
   Codex, by its source, cuts the middle out of one past 10,000 tokens, which it
   counts as 4 bytes each of the result as JSON, and a kit's files as JSON are up
   to an eighth longer. What does not fit is named, and read by its path; a longer
-  file by pages. The description of a tool has a cap too, 4,096 characters in
+  file by pages, as `read_file` gives one of a lesson's (entry 38). The description of a tool has a cap too, 4,096 characters in
   Claude Code.
   Rejected: **`MAX_MCP_OUTPUT_TOKENS`**, a variable of one engine's, where the
   bound is needed for both.
@@ -10002,11 +10820,30 @@ real model through Claude Code 2.1.354.
   of output, its thinking counted. Built by hand, its image was made at the
   first try and its example passed. A draft spoiled by hand was
   mended in 27 seconds. So the limits of a call stay. An answer through
-  Anthropic's API is cut at 16,000 tokens, its thinking counted
+  Anthropic's API was cut at 16,000 tokens, its thinking counted
   (`internal/provider/anthropic`), and a call of a tool cut so is not run:
-  `write_kit` tells it, and that a draft may take several calls. Not tried on
-  that API.
-  Rejected: **a higher bound of an answer there**, for this one tool.
+  `write_kit` tells the bound, and that a draft may take several calls.
+- **The probe on Anthropic's API**, on 2026-12-23, `claude-opus-5-6`, the same
+  request for a kit of Haskell twice. With the bound at 16,000 tokens the model
+  read the kit it chose to begin from, and its next answer was cut, though
+  `write_kit` told the bound: 136 seconds into the call, 16,473 tokens of
+  output in it, no draft — what of the answer was thinking and what the kit the
+  journal does not say —, and the learner is told that the call failed and to
+  write again. So the bound there is 64,000 (entry 27). With it
+  the card came in one call of the model, 235 of its 300 seconds, 5 requests,
+  32,509 tokens of output: the model wrote the kit in one `write_kit`, whose
+  `files` came as a text of broken JSON and were refused, then again in three
+  calls in one answer, 12 files with no fault. The kit was not confirmed nor
+  built.
+- **The time of a call is now the nearer bound there**, 65 seconds from that
+  probe's end: the first writing of the kit took 166 seconds and the second 61,
+  and another such refusal might not have fitted. The 5 minutes stay (entry
+  27). By the code and its tests, not a probe: a call the time ends after a
+  `write_kit` leaves the draft, which each `write_kit` puts on the disk before
+  its result, and the learner is told that the tutor was out of time, that the
+  draft is saved and that «Продолжай» goes on from it; one it ends within the
+  first writing leaves no draft, and the learner is told to write again, more
+  briefly.
 
 **Settled in the task of the showing**, on 2026-12-22, by the agent and the
 orchestrator of the work, after a probe on a real model through Claude Code
@@ -10084,9 +10921,12 @@ and the orchestrator of the work.
   a line; `search_journal` gives it with its lesson, and by no text, as
   `goal.confirmed`. The prompt's part says besides that writing a kit takes
   minutes, in which the learner sees only the words before it.
-- **A call that ran out of its turns or its time once it had written a draft** is
-  not said to be too long a message: the draft stays, and «Продолжай» goes on from
-  it. Any other call cut so asks for a shorter message, as before.
+- **A call that ran out of its turns or its time** is not said to be too long a
+  message. Once it had written a draft, the draft stays, and «Продолжай» goes on
+  from it. Of any other the words were «Напишите снова, короче» until 2026-12-23:
+  a local model, or a tutor that writes a kit, runs out of its time on a message
+  of one word. What the call did is in the journal and in the workspace, and the
+  next one goes on from it, so that the words say that, and «Продолжай».
 
 **Settled in the task of the card in the chat**, on 2026-12-22, by the agent and
 the orchestrator of the work.
@@ -10348,7 +11188,8 @@ orchestrator of the work.
   The links of the path are followed once, as gradus starts, so two ways to write one
   folder give one home. A folder moved has another: its kits are built again, from Docker's
   cache while it holds the steps, and the images and the volumes of the place before stay
-  until the learner removes them. The kits of the binary keep their names. Rejected: **a
+  until the learner removes them; gradus's log names them, with the commands, after a build
+  that ends well (entry 41, "Decided in the task of the kits that are no more"). The kits of the binary keep their names. Rejected: **a
   label on the image**: two versions of one tag would still take each other's place, and a
   volume created anew takes no label.
 - **The API.** `GET /api/kits/{id}/deletion` gives what the dialog says: the courses whose
@@ -10369,7 +11210,7 @@ the orchestrator of the work.
 
 - **A deletion has one look**, a course's and a kit's, `web/src/DeleteMenu.tsx`: the menu
   «…» of one item, and the browser's own dialog. On a tile the button lies over the corner
-  of the picture, beside the link and not in it: the tile is a link whole, and a button in
+  of the picture — since 2026-12-23 under it, below —, beside the link and not in it: the tile is a link whole, and a button in
   one is neither to the keyboard nor to a reader of the screen. Every kit of the learner's
   own has it, whatever its state, and no kit of the binary.
 - **Nothing is deleted before the learner is told what goes.** The dialog asks as it opens,
@@ -10443,5 +11284,134 @@ on a real model: Claude Code 2.1.354, `claude-opus-5-6`, Docker 29.10.1.
   put back does not have. Rejected: **an entry in the journal at the return**, which is
   the kit's and not one course's: every course on the kit would need it.
 
+**Settled since**, on 2026-12-23, by the agent: the two small things the probe left.
+
+- **The button of the menu on a tile stands under the picture**, at the right end of the
+  line of the categories, which ends before it: a picture may be as wide as the tile, and the
+  button hid its corner. Rejected: **a smaller picture**, which makes a wide one half its
+  size for a button; **a line over the picture**, which makes the tile taller than those of gradus's kits.
+- **A fault of the YAML of `kit.yaml` or of `teacher.yaml` is said in the words of a kit's
+  file**, with its line and no name of a type of Go: a value of another kind than the field's, a
+  field there is not, one given twice, an indent, a quote or a bracket. The reader's words
+  become gradus's in one place, `kits/yaml.go`; the tutor is told them in English, and the
+  page of the kit says them in the language of the interface. Its line is found anew where the
+  reader names another. Words of the reader gradus does not know are given as they are. The
+  other faults of a kit, of gradus's own checks, some thirty-five, stay in English and have no
+  line: each names in a kit's own words the field and what is wrong with it, which was what the
+  reader's did not, and is as the errors of a build beside it are. Rejected for now: **those in both
+  languages too**, a second text for each check, to be kept in step with the first, for a file the
+  tutor mostly writes, and is told of in English.
+
 **Not decided here.** An exchange of
 kits, by a link or a catalogue, stays out (entry 8).
+
+## 46. gradus answers only who has its token — Accepted
+
+Decided on 2026-12-23, in the epic of the debt, whose plan the owner accepted; the forks were
+decided by the agent, to whom the owner had left them.
+
+**Decision.** gradus has a token, and its pages and its API answer only who brings it. The learner
+opens the address gradus prints, `http://127.0.0.1:8158/?token=…`, once in a browser, which keeps it
+from then on.
+
+**Why.** gradus listens on 127.0.0.1, which every user of the machine reaches. The checks of `Host`
+and `Origin` (entry 35) hold against another site's page, whose browser says truly where it comes
+from, and not against a program, which says what it likes: another user could read the courses, spend
+the learner's subscription and run commands in a course's container.
+
+- **The token lives on between starts**, in `token` of the folder of courses, beside
+  `settings.json`: 32 random bytes in hex, in a file of mode 0600. A start that finds it
+  open to others closes it, makes a new token, since they may have read the old one, and says so.
+  A new one at each start would break every tab open and every bookmark. Two graduses
+  of one folder have one token, taken under a lock of the folder. Deleting the file and starting
+  gradus again makes another. The folder of courses is made at the start for it.
+- **The browser keeps it in a cookie**: `HttpOnly`, `SameSite=Strict`, of this host alone, for 400
+  days, the most a browser keeps one. Cookies know no ports, so its name ends in the start of a hash
+  of the token: graduses of two folders on two ports do not drive out each other's, those of one
+  folder share it. `127.0.0.1` and `localhost` are two hosts to a browser, each with a cookie of its
+  own; any other name of this machine leads to `localhost` first, the token with it.
+- **The address is exchanged by a page, not by a redirect.** It answers 200 with the cookie and a
+  page that opens the same address without the token at once. Measured on 2026-12-23 in Chromium 159,
+  Firefox 159 and WebKit 27.2 of Playwright: after a link on another site — a chat, the terminal of an
+  editor in the browser — a redirect is still that site's request, and a `Strict` cookie just set is
+  not sent with it; with the page it is, and the history of the tab does not hold the address with the
+  token. By the same page a link of another site to gradus, first asked for without the cookie, is
+  asked for once more; a frame is not, since one of gradus's sandbox is another site to the browser
+  each time it asks.
+- **The page of a lesson loads itself anew by a key of its own.** Its sandbox (entry 24) makes it
+  another site to the browser: a reload by its own script or by a link comes with no cookie. A frame
+  that asks for `/pages/{id}/{seq}` with the token is led to the same address with `?key=…`, an HMAC of
+  that path by the token, which opens that page alone and gives nothing of the token.
+- **With no token** the API answers 401 with an error in JSON, and a page says to open the address
+  from the terminal, in the language and the theme of the interface. Every route asks, the files of
+  the build too: a rule with no exception is one a test can hold, and one reads every route of the
+  package.
+- **A page open while the token was made anew** — its file deleted, or found open to others — loads its own
+  address once more when its stream of the course is refused, and so shows the page that says what to open,
+  not a lesson that no longer moves; one with a text not sent stays, and its chat says that the connection
+  is lost. Tried in Chromium, Firefox and WebKit: one load, no more; with the new
+  address opened in the same browser, a reload brings the lesson back with its IDE.
+- **A script brings it in a header**, `Authorization: Bearer`, from the file. The API does not take it
+  from an address, which is written down in more places.
+- **`gradus mcp` reads it from the file** for its `run`, by the course's folder it is given, beside
+  which it finds the learner's kits as well. The plan had it in the environment, which would have
+  passed it through Claude Code or Codex; now the engine has it neither in its arguments, which every
+  user of the machine reads, nor in its environment, nor in the configuration of the server.
+- **The IDE of a course has a key of its own, in its path**: `/ide/{id}/{key}/` on the course's origin,
+  the key an HMAC of the id by the token. gradus gives it to its own pages alone, in the address of the
+  IDE, with its state, and the bridge asks it of each request and each WebSocket, before it says anything
+  of the course, not even that there is one: without it the answer is 403. It is the same as long as the
+  token is, so a restart of gradus leaves the address as it was, and one course's opens no other's.
+  - **In the path, not in a cookie.** gradus's own cookie does not come to that origin, and one of that
+    origin is another site's in a frame of gradus's page. Measured on 2026-12-23 by Playwright's
+    browsers: WebKit 27.2 sends none there, whatever its attributes, and Chromium 159 that refuses the
+    cookies of other sites only a `Partitioned` one.
+  - **Tried with code-server 4.149.1 of the Go kit** in Chromium 159, with the cookies of other sites
+    refused too, Firefox 159 and WebKit 27.2: the workbench, its two WebSockets, the terminal, the show of
+    a file, its service workers, a preview of a picture and a reload of the page work, and a preview of
+    Markdown but in Playwright's Firefox, where it is empty without the key too (entry 45); so does a
+    restart of gradus, tried in Chromium and Firefox. Another program in place of code-server, which read its address, loaded a frame, set a cookie of its
+    own and opened a WebSocket by relative addresses, worked in all three.
+  - **What the container learns of it.** The bridge takes the key off the address, as it did the prefix,
+    and off the `Referer`, of which only an address of the IDE itself is passed on. code-server put the
+    address of the page into the environment of its terminal, as `VSCODE_PROXY_URI`; gradus starts the
+    container of a kit of code-server with a value for it that holds no key. The one loss: in a kit of the
+    learner's own with code-server's proxy of ports on, which the kits of the binary have off, a link to a
+    port leads nowhere.
+  - **It is no secret from the course itself**: a script of the IDE reads the address of its page, and may
+    hand it to a program of the container. It opens there the IDE it came from, and nothing else: not
+    gradus's API, whose cookie a browser holds back from another site's request and whose token a key
+    does not give, nor another course's IDE. The container has no network to use it by.
+  - **No other site is told the address** by a link of the IDE: the bridge adds `Referrer-Policy:
+    same-origin` to each answer, after the interface's own, if it has one, and a browser takes the last. A
+    page of the interface may still loosen it by a word of its own, as its script may send the address.
+  - **An address that opens no more**, after the token was made anew, gives a page that says to open the
+    lesson again, in the language and the theme of the interface, in the lesson's frame too.
+- **It is printed in that address alone.** The type of the token does not print itself, so no line of
+  the log holds it by mistake. The checks of `Host` and `Origin` stay as they were.
+
+**What it does not hold.**
+
+- The programs of the learner's own user, which read the file as gradus does.
+- Another user who reads the address where it was written: a log of gradus that others may read, or
+  the arguments of a browser that a link in a terminal starts, which stay readable as long as it runs.
+  A browser already open, or the address pasted, leaves none.
+- A gradus that runs while the token is made anew, by another gradus of the folder: it keeps the one it
+  started with, `gradus mcp` reads the new one, and the tutor's commands are refused, 401, until that
+  gradus is started again.
+- A server of another user on another port of 127.0.0.1, once the learner opens it themselves: the
+  browser sends it the cookies of 127.0.0.1, whatever the port.
+
+**Rejected.**
+
+- **A token for each start**, as above.
+- **A code in the address that opens once**: it closes the arguments of the browser, and leaves the
+  learner with a second browser, or a preview of the link, to start gradus again.
+- **`SameSite=Lax`**, with which a redirect would do: it lets another site's link open a page of
+  gradus with the cookie at once, and the one page costs less than to weigh each GET for it.
+- **A pass that opens the IDE once, changed for a cookie of its origin**, for the IDE: see above; it would
+  take two cookies, and WebKit would open no IDE at all.
+- **The key taken out of the pages of the kit's interface**, by a change of its answers: the bridge changes
+  none (entry 35), and a script reads its address all the same.
+- **A password, or an account**: there is one learner (entry 8).
+- **A socket of the system in place of a port**, which has an owner: a browser opens none.

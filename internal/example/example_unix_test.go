@@ -325,6 +325,8 @@ func TestHowTheExampleOfAKitEnds(t *testing.T) {
 		"the limit":       {res: container.Result{Code: -1, TimedOut: true, Output: "slow"}, want: State{State: "timeout", Output: []string{"slow"}}},
 		"a crash":         {err: crash(image.State{State: container.Crashed, ExitCode: &seven, Error: "it ended", Output: []string{"", "log"}}), want: State{State: "no-start", Code: &seven, Error: "it ended", Output: []string{"log"}}},
 		"no Docker":       {err: crash(image.State{State: image.NoDocker, Error: "no daemon"}), want: State{State: Unknown, Error: "no daemon"}, quiet: true},
+		"a rootless one":  {err: crash(image.State{State: image.Unsupported, Error: "Docker here is rootless", Cause: docker.CauseRootless}), want: State{State: Unknown, Error: "Docker here is rootless"}, quiet: true},
+		"no limits":       {err: crash(image.State{State: container.NoLimits, Error: "Docker cannot limit", Lacks: []string{"memory"}}), want: State{State: Unknown, Error: "Docker cannot limit"}, quiet: true},
 		"Docker refused":  {err: errors.New("docker exec did not run"), want: State{State: Unknown, Error: "docker exec did not run"}, quiet: true},
 		"nothing written": {want: State{State: "passed", Output: []string{}}},
 	} {

@@ -76,39 +76,55 @@ type routeNode struct {
 	Known string `json:"known,omitempty"`
 }
 
-// nodesOf are the nodes of the route, each with what the lessons know of the learner on it.
-func nodesOf(graph *route.Graph, lessons *lesson.Lessons) []routeNode {
-	verdicts := lessons.Verdicts()
+// nodesOf are the nodes of the route at the point of the journal, each with what the lessons know of
+// the learner on it there.
+func nodesOf(at finish.Point) []routeNode {
+	verdicts := at.Lessons.Verdicts()
 	out := []routeNode{}
-	for _, n := range graph.Nodes() {
+	for _, n := range at.Route.Nodes() {
 		v, ok := verdicts[n.Key]
 		out = append(out, routeNode{Node: n, Known: route.Known(n, v, ok)})
 	}
 	return out
 }
 
-// routeOf reads the course's goal, route and lesson from its journal, and, withFinish, its finish:
-// what the cards of the finish show costs a reading of the journal up to each point they need
-// (run/DEBT.md), which only the course's route as the interface asks for it needs, not the pages
-// and the files of the lesson.
+// routeOf reads the course's goal, route and lesson from its journal, and, withFinish, its finish,
+// with the route at each point of the journal its cards show, which one walk of the journal gives.
+// Only the course's route as the interface asks for it needs the finish: a page of the course opens
+// though its finish cannot be read.
 func routeOf(tu *tutor.Tutor, id string, withFinish bool) (courseRoute, error) {
 	entries, err := tu.Store().Entries(id)
 	if err != nil {
 		return courseRoute{}, err
 	}
-	graph, err := route.Read(entries)
+	// The points of the journal the answer shows: the journal as it stands, and those of the finish.
+	seqs := []int64{0}
+	var done finish.Finish
+	var finished bool
+	var cards []finish.Card
+	if withFinish {
+		finishes, err := finish.Read(entries)
+		if err != nil {
+			return courseRoute{}, fmt.Errorf("the journal of the course %s: %w", id, err)
+		}
+		if done, finished = finishes.Reached(); finished {
+			seqs = append(seqs, done.Seq)
+		}
+		cards = finishes.Cards()
+		for _, card := range cards {
+			seqs = append(seqs, card.Upto)
+		}
+	}
+	points, err := finish.Upto(entries, seqs...)
 	if err != nil {
 		return courseRoute{}, fmt.Errorf("the journal of the course %s: %w", id, err)
 	}
+	lessons := points[0].Lessons
 	widgets, err := widget.Read(entries)
 	if err != nil {
 		return courseRoute{}, fmt.Errorf("the journal of the course %s: %w", id, err)
 	}
-	lessons, err := lesson.Read(entries, graph)
-	if err != nil {
-		return courseRoute{}, fmt.Errorf("the journal of the course %s: %w", id, err)
-	}
-	out := courseRoute{Nodes: nodesOf(graph, lessons), Begun: lessons.Begun(), Proposals: []proposal{}}
+	out := courseRoute{Nodes: nodesOf(points[0]), Begun: lessons.Begun(), Proposals: []proposal{}}
 	if goal, ok := widgets.Goal(); ok {
 		out.Goal = &goal
 	}
@@ -132,39 +148,11 @@ func routeOf(tu *tutor.Tutor, id string, withFinish bool) (courseRoute, error) {
 		out.Lesson = &openLesson{Lesson: open, Path: filepath.Join(folder, filepath.FromSlash(open.Dir)), Done: progress.Done, Skipped: progress.Skipped, Pages: shown, Tokens: tokens}
 		out.Lesson.Step = progress.Task()
 	}
-	if !withFinish {
-		return out, nil
+	if finished {
+		out.Finish = &reached{At: done.At, Nodes: nodesOf(points[done.Seq])}
 	}
-	finishes, err := finish.Read(entries)
-	if err != nil {
-		return courseRoute{}, fmt.Errorf("the journal of the course %s: %w", id, err)
-	}
-	// What is known at a point of the journal, read once for each point.
-	at := map[int64][]routeNode{0: out.Nodes}
-	nodesAt := func(seq int64) ([]routeNode, error) {
-		if nodes, ok := at[seq]; ok {
-			return nodes, nil
-		}
-		graph, lessons, err := finish.Upto(entries, seq)
-		if err != nil {
-			return nil, fmt.Errorf("the journal of the course %s: %w", id, err)
-		}
-		at[seq] = nodesOf(graph, lessons)
-		return at[seq], nil
-	}
-	if done, ok := finishes.Reached(); ok {
-		nodes, err := nodesAt(done.Seq)
-		if err != nil {
-			return courseRoute{}, err
-		}
-		out.Finish = &reached{At: done.At, Nodes: nodes}
-	}
-	for _, card := range finishes.Cards() {
-		nodes, err := nodesAt(card.Upto)
-		if err != nil {
-			return courseRoute{}, err
-		}
-		out.Proposals = append(out.Proposals, proposal{Tool: card.Tool, Nodes: nodes})
+	for _, card := range cards {
+		out.Proposals = append(out.Proposals, proposal{Tool: card.Tool, Nodes: nodesOf(points[card.Upto])})
 	}
 	return out, nil
 }

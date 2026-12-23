@@ -9,7 +9,8 @@
 // finish — the chat, the page and the list of the courses at it —, and the kits, those built into
 // gradus alone and with the learner's own among them, and the page of a kit, its image built and not, and
 // of a kit of the learner's own that waits to be confirmed; and, alone, the card of a kit the tutor wrote, in the chat
-// of a course and in that of a lesson, against the sheet of its states. The chat's conversation is the mockup's: gradus calls a tutor of tutor.mjs, an
+// of a course and in that of a lesson, against the sheet of its states; and, alone too, the places where the learner
+// waits for the tutor, against the board that draws them. The chat's conversation is the mockup's: gradus calls a tutor of tutor.mjs, an
 // OpenAI-compatible API that answers with the mockup's words and calls its tools for the mockup's
 // widgets, and the learner's words and answers are given as the mockup has them; once the goal is
 // confirmed, the tutor builds the mockup's route, and the chat opens the course's page; the action
@@ -51,6 +52,7 @@ import {
     putOwnKit,
     putOwnKits,
 } from './ownkit.mjs';
+import { ask, contextFor, keepToken } from './token.mjs';
 import {
     ANSWER,
     ANSWER_TO_SCALE,
@@ -75,6 +77,7 @@ import {
     SYNC,
     serveTutor,
     TOPICS,
+    WAITS,
 } from './tutor.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -256,7 +259,7 @@ export const CHAT = {
     // The course is made once, through the start screen, as the learner makes one, and the
     // conversation is had in it; each state opens it anew.
     prepare: async (browser, url) => {
-        const context = await browser.newContext();
+        const context = await contextFor(browser, url);
         try {
             const page = await context.newPage();
             await offline(page, url);
@@ -411,7 +414,7 @@ export const PAGE = {
     // The conversation of the chat, then the goal confirmed: the chat opens the page by itself once
     // the tutor has built the route; then the lesson asked for and opened.
     prepare: async (browser, url) => {
-        const context = await browser.newContext();
+        const context = await contextFor(browser, url);
         try {
             const page = await context.newPage();
             await offline(page, url);
@@ -557,7 +560,7 @@ export const COURSES = {
     viewport: { width: 1440, height: 900 },
     ready: (page) => page.getByRole('link', { name: /Цель уточняется в чате/ }).waitFor(),
     prepare: async (browser, url) => {
-        const context = await browser.newContext();
+        const context = await contextFor(browser, url);
         try {
             const page = await context.newPage();
             await offline(page, url);
@@ -807,7 +810,7 @@ export const QUOTA_STREAM = {
 
 /** The conversation of the chat, the route, then the lesson asked for and the question asked: the lesson's page. */
 const lessonPage = async (browser, url) => {
-    const context = await browser.newContext();
+    const context = await contextFor(browser, url);
     try {
         const page = await context.newPage();
         await offline(page, url);
@@ -985,7 +988,7 @@ const built = (url, done, kit = DRAWN_KIT) => acted(url, `${kit}/build`, done);
 /** Asks gradus at `url` for the `action` on the environment of a kit, <kit>/<action>, as built does for a build. */
 async function acted(url, action, done) {
     const kit = action.slice(0, action.lastIndexOf('/'));
-    const answer = await fetch(new URL(`api/environment/${action}`, url), {
+    const answer = await ask(new URL(`api/environment/${action}`, url), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: '{}',
@@ -999,7 +1002,7 @@ async function acted(url, action, done) {
 /** Waits until the state of the environment of the kit satisfies `done`, asking gradus at `url` for nothing but it; returns that state. */
 async function stateOf(url, kit, done) {
     for (let tries = 0; tries < 200; tries++) {
-        const state = await (await fetch(new URL(`api/environment/${kit}`, url))).json();
+        const state = await (await ask(new URL(`api/environment/${kit}`, url))).json();
         if (done(state)) {
             return state;
         }
@@ -1058,6 +1061,22 @@ export const NO_ACCESS = ideState({
     mockup: 'LessonNoAccess.dc.html',
     mode: 'no-access',
     title: 'Нет доступа к Docker',
+});
+
+/** The lesson with Podman in Docker's place: draft/mockup/LessonPodman.dc.html. */
+export const PODMAN = ideState({
+    name: 'Podman',
+    mockup: 'LessonPodman.dc.html',
+    mode: 'podman',
+    title: 'Вместо Docker здесь Podman',
+});
+
+/** The lesson with a Docker that cannot limit a container's memory and processes: draft/mockup/LessonNoLimits.dc.html. */
+export const NO_LIMITS = ideState({
+    name: 'Docker with no limits',
+    mockup: 'LessonNoLimits.dc.html',
+    mode: 'no-limits',
+    title: 'Docker не ограничивает контейнеры',
 });
 
 /** The lesson with the image of the course's container not built: draft/mockup/LessonNoImage.dc.html. */
@@ -1179,6 +1198,28 @@ export const KIT_LIVES = {
 };
 
 /**
+ * The lesson whose container runs on a Docker that cannot limit its swap, draft/mockup/LessonNoSwapLimit.dc.html:
+ * the lesson with the IDE, the container started before each snapshot of gradus, and a strip over it.
+ */
+export const NO_SWAP_LIMIT = {
+    ...LESSON,
+    name: 'the lesson, Docker with no limit of swap',
+    mockup: 'LessonNoSwapLimit.dc.html',
+    clock: undefined,
+    timezone: undefined,
+    ready: async (page) => {
+        await LESSON.ready(page);
+        await page.getByText(/^Docker на этой машине не ограничивает swap/).waitFor();
+    },
+    reset: async ({ url, restart }) => {
+        await restart('no-swap');
+        await running(url);
+    },
+    departures: [...lessonDepartures('the lesson'), workbenchFramed('the lesson')],
+    states: [{ name: 'the lesson', act: async () => {} }],
+};
+
+/**
  * The kit of the learner's own in the folder of the gradus replaced by a new version, confirmed, with the image of
  * the one before it there still: that image was built, and the build of the new one ends as the docker's `failed`.
  */
@@ -1241,11 +1282,11 @@ export const KIT_FALLEN = {
 
 /** Starts the container of the one course of the gradus at `url`, as its lesson's page does, and waits until it runs. */
 async function running(url) {
-    const [{ id }] = await (await fetch(new URL('api/courses', url))).json();
+    const [{ id }] = await (await ask(new URL('api/courses', url))).json();
     const address = new URL(`api/courses/${id}/ide`, url);
-    await fetch(address, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    await ask(address, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     for (let tries = 0; tries < 200; tries++) {
-        const { state } = await (await fetch(address)).json();
+        const { state } = await (await ask(address)).json();
         if (state === 'running') {
             return;
         }
@@ -1364,7 +1405,7 @@ const dated = (screen, seen, board, said) => ({
  * mockup.
  */
 async function finished(screen, browser, url, confirm) {
-    const context = await browser.newContext({ viewport: screen.viewport, deviceScaleFactor: 1 });
+    const context = await contextFor(browser, url, { viewport: screen.viewport, deviceScaleFactor: 1 });
     try {
         const page = await context.newPage();
         await offline(page, url);
@@ -1680,7 +1721,7 @@ export const FINISH_LIST = {
     viewport: { width: 1440, height: 900 },
     ready: (page) => page.getByRole('link', { name: /Финиш достигнут/ }).waitFor(),
     prepare: async (browser, url) => {
-        const context = await browser.newContext();
+        const context = await contextFor(browser, url);
         try {
             const page = await context.newPage();
             await offline(page, url);
@@ -1989,6 +2030,14 @@ const LEFT = {
     refused: { images: [`${OWN_IMAGE}0a1b2c3d4e5f`], silent: false, error: '' },
 };
 
+/** Draws a dialog of the page alone in the corner of the window, on the ground of the sheet: neither its place nor the dimmed page. */
+const dialogAlone = (page) =>
+    page.evaluate((css) => {
+        const sheet = new CSSStyleSheet();
+        sheet.replaceSync(css);
+        document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    }, 'dialog { margin: 0 !important; } dialog::backdrop { background: #0f1114 !important; }');
+
 /**
  * A state of the dialog that deletes a kit, drawn as `drawn` on the sheet: gradus's page is given the answers
  * `read` and `remove`, each a status and a body, or null for one that does not come; with none its own gradus
@@ -2015,12 +2064,7 @@ const deletionState = (name, drawn, { read, remove, said }) => ({
         if (remove !== undefined) {
             await answers('DELETE', '**/api/kits/*', remove);
         }
-        // Alone in the corner of the window, on the ground of the sheet: neither its place nor the dimmed page.
-        await page.evaluate((css) => {
-            const sheet = new CSSStyleSheet();
-            sheet.replaceSync(css);
-            document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
-        }, 'dialog { margin: 0 !important; } dialog::backdrop { background: #0f1114 !important; }');
+        await dialogAlone(page);
         await kitMenuOpen('Haskell')(page, viewport);
         await page.getByRole('menuitem', { name: 'Удалить', exact: true }).click();
         const dialog = page.getByRole('dialog');
@@ -2133,7 +2177,7 @@ async function askForKit(page, chat, message, nth) {
  * card says the words of `confirm`.
  */
 const kitChat = async (browser, url, { request = KIT_ASK, confirm = null } = {}) => {
-    const context = await browser.newContext();
+    const context = await contextFor(browser, url);
     try {
         const page = await context.newPage();
         await offline(page, url);
@@ -2152,20 +2196,114 @@ const kitChat = async (browser, url, { request = KIT_ASK, confirm = null } = {})
     }
 };
 
-/** The sheet's title, or gradus's chat with a card of a kit in it. */
+/** The sheet's title, or gradus's chat with a card of a kit in it, or what stands in its place while the tutor writes it. */
 const kitChatReady = async (page) => {
     await page.getByRole('heading', { level: 1 }).waitFor();
     if (await page.locator('.chat').count()) {
-        await page.locator('.kit-chat').first().waitFor();
+        await page.locator('.kit-chat, .waiting-kit').first().waitFor();
     }
     await picturesDrawn(page);
 };
+
+/** The body of an answer of the gradus at `url` to `body` sent to `path` of its API. */
+async function post(url, path, body) {
+    const answer = await ask(new URL(`api/${path}`, url), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+    });
+    if (!answer.ok) {
+        throw new Error(`gradus answered ${path} with ${answer.status}: ${await answer.text()}`);
+    }
+    return answer.json();
+}
+
+/** The entries of the journal of the course `id`, those written whole. */
+async function journalOf(courses, id) {
+    const text = await fs.readFile(path.join(courses, id, 'state', 'journal.jsonl'), 'utf8');
+    const whole = text.slice(0, text.lastIndexOf('\n') + 1);
+    return whole
+        .split('\n')
+        .filter(Boolean)
+        .map((line) => JSON.parse(line));
+}
+
+/** Waits until `count` calls of the model in the course have ended, and returns the seq of the last call of the tool `name`. */
+async function toolOf({ courses }, id, count, name) {
+    const end = Date.now() + 30_000;
+    while (Date.now() < end) {
+        const entries = await journalOf(courses, id);
+        if (entries.filter((entry) => entry.type === 'call.ended').length >= count) {
+            const tool = entries.findLast((entry) => entry.type === 'call.tool' && entry.data.name === name);
+            if (tool === undefined) {
+                throw new Error(`the tutor of the course ${id} called no ${name}`);
+            }
+            return tool.seq;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 25));
+    }
+    throw new Error(`the tutor of the course ${id} did not answer ${count} times`);
+}
+
+/**
+ * Makes a course of WAITS in the gradus, by its API, and brings it to the turn the tutor holds, by what the learner
+ * does on the way: returns its id. What the learner does is on the screens of the other states; here each snapshot
+ * has a course of its own, held since a moment before it, so that none depends on the one before, nor on how long
+ * gradus lets a call last.
+ */
+async function waitingCourse(gradus, wait) {
+    const { ask: request, turns } = WAITS[wait];
+    const { id } = await post(gradus.url, 'courses', { request });
+    // The course of the deletion stops at the draft of its goal.
+    const goal = turns.length > 1 ? await toolOf(gradus, id, 1, 'draft_goal') : null;
+    if (goal !== null && wait !== 'deletion') {
+        await post(gradus.url, `courses/${id}/goal`, { tool: goal });
+        await toolOf(gradus, id, 2, 'change_route');
+        await post(gradus.url, `courses/${id}/lesson`, {});
+    }
+    if (wait === 'check') {
+        const lesson = await toolOf(gradus, id, 3, 'start_lesson');
+        await post(gradus.url, `courses/${id}/lesson/check`, { lesson, step: 1 });
+        await toolOf(gradus, id, 4, 'give_verdict');
+        await post(gradus.url, `courses/${id}/lesson/check`, { lesson, step: 2 });
+    }
+    return id;
+}
+
+/**
+ * A state of a place where the learner waits for the tutor, the element `selector` of gradus's `page` of a course of
+ * WAITS, against `drawn` on the board; `act` is what the learner does there first, and `said` words of the place
+ * that come after it, once gradus's page has read the route.
+ */
+const waitState = (name, wait, { selector, drawn, page: screen, act, said }) => ({
+    name,
+    part: { mockup: drawn, gradus: selector },
+    reset: async (gradus) => new URL(`courses/${await waitingCourse(gradus, wait)}/${screen}`, gradus.url).href,
+    act: async (page) => {
+        if (await page.locator(drawn).count()) {
+            return;
+        }
+        await act?.(page);
+        await page.locator(selector, { hasText: said }).waitFor();
+    },
+});
+
+/** The skeleton of the card of a kit, the tutor at work on it, at the width of the chat of a course or, `narrow`, of a lesson's. */
+const kitWritten = (name, narrow = false) =>
+    waitState(name, 'kit', {
+        selector: '.waiting-kit',
+        drawn: `[data-state="writing"] >> nth=${narrow ? 1 : 0}`,
+        page: 'chat',
+        // The window that leaves the chat of a course 388 px, the width the sheet draws a lesson's chat at.
+        act: narrow ? (page) => page.setViewportSize({ width: 500, height: 900 }) : undefined,
+    });
 
 /**
  * The card of the draft of a kit in the course's chat (DECISIONS.md, entry 45), against the sheet of its states:
  * the card alone is compared. The draft is that of the Haskell of ownkit.mjs, which the tutor writes and shows at the
  * learner's request. The states go one after another in one course: the card waits, its files are opened, its draft
- * is changed on the disk, and the tutor shows the kit again. No departure.
+ * is changed on the disk, and the tutor shows the kit again. The skeleton in the card's place while the tutor writes
+ * the kit is of a course of its own, whose tutor is held there. No departure.
  */
 export const KIT_CARD = {
     name: 'the card of a kit in the chat',
@@ -2204,6 +2342,8 @@ export const KIT_CARD = {
                 await page.mouse.move(away(viewport).x, away(viewport).y);
             }),
         },
+        kitWritten('the tutor at work on the kit'),
+        kitWritten('the tutor at work on the kit, in a narrow chat', true),
     ],
 };
 
@@ -2267,7 +2407,7 @@ const deletedState = (name, narrow = false) => ({
     part: cardOf('gone', { narrow }),
     reset: async (gradus) => {
         await gradus.restart('running');
-        const answer = await fetch(new URL(`api/kits/own-${OWN_KIT}`, gradus.url), { method: 'DELETE' });
+        const answer = await ask(new URL(`api/kits/own-${OWN_KIT}`, gradus.url), { method: 'DELETE' });
         if (answer.status !== 204) {
             throw new Error(`gradus answered the deletion of the kit with ${answer.status}: ${await answer.text()}`);
         }
@@ -2438,7 +2578,7 @@ export const KIT_NARROW = {
         const id = await putFormerKit(url, gradus.courses);
         await stateOf(url, id, (state) => state.state === 'built');
         await gradus.keeps();
-        const context = await browser.newContext();
+        const context = await contextFor(browser, url);
         try {
             const page = await context.newPage();
             await offline(page, url);
@@ -2476,6 +2616,68 @@ export const KIT_NARROW = {
     ],
 };
 
+/**
+ * The places where the learner waits for the tutor (DECISIONS.md, entry 39), draft/mockup/Waiting.dc.html: each a
+ * piece of a screen, compared alone, with what stands around it there, in a course whose tutor is held at that
+ * moment (WAITS) — the chat before the tutor's words, its turn with a picture it draws, the main area of the lesson
+ * before one is opened, and a check in the panel's tasks and on the lesson's card in the chat of the course; and the
+ * dialog of a course being deleted, whose request the page keeps to itself. The board draws each piece as wide as
+ * gradus does in a window of this width. No departure.
+ */
+export const WAITING = {
+    name: 'the waiting for the tutor',
+    mockup: 'Waiting.dc.html',
+    viewport: { width: 900, height: 900 },
+    ready: (page) => page.getByRole('heading', { level: 1 }).waitFor(),
+    departures: [],
+    states: [
+        waitState('the first words', 'words', {
+            selector: '.chat-messages:has(.waiting-dots)',
+            drawn: '[data-place="words"]',
+            page: 'chat',
+        }),
+        waitState('a picture', 'picture', {
+            selector: '.chat-turn:has(.waiting-picture)',
+            drawn: '[data-place="picture"]',
+            page: 'chat',
+        }),
+        waitState('a lesson', 'lesson', {
+            selector: '.lesson-pane:has(.waiting-lesson)',
+            drawn: '[data-place="lesson"]',
+            page: 'lesson',
+        }),
+        waitState('a check, in the tasks', 'check', {
+            selector: '.tasks:has(.waiting-bar)',
+            drawn: '[data-place="tasks"]',
+            page: 'lesson',
+            said: 'Ещё 1 задача',
+        }),
+        waitState('a check, on the card of the lesson', 'check', {
+            selector: '.chat-lesson:has(.waiting-bar)',
+            drawn: '[data-place="card"]',
+            page: 'chat',
+            said: 'Ещё 1 задача',
+        }),
+        waitState('a course deleted', 'deletion', {
+            selector: 'dialog:has(.waiting-ring)',
+            drawn: '[data-place="deletion"]',
+            page: 'chat',
+            act: async (page) => {
+                // The request to delete is never answered.
+                await page.route('**/api/courses/*', async (route) => {
+                    if (route.request().method() !== 'DELETE') {
+                        await route.fallback();
+                    }
+                });
+                await dialogAlone(page);
+                await page.getByRole('button', { name: /^Действия с/ }).click();
+                await page.getByRole('menuitem', { name: 'Удалить', exact: true }).click();
+                await page.getByRole('dialog').getByRole('button', { name: 'Удалить', exact: true }).click();
+            },
+        }),
+    ],
+};
+
 /** The page of the settings of the gradus at `url`. */
 const settings = (url) => new URL('settings', url).href;
 
@@ -2495,7 +2697,7 @@ export const SETTINGS = {
         await page.getByRole('heading', { level: 2, name: 'Модель' }).waitFor();
     },
     prepare: async (_browser, url) => {
-        const response = await fetch(new URL('api/settings', url), {
+        const response = await ask(new URL('api/settings', url), {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ provider: 'claude-code', model: '', baseURL: '' }),
@@ -2523,12 +2725,15 @@ export const SCREENS = [
     LESSON,
     NO_DOCKER,
     NO_ACCESS,
+    PODMAN,
+    NO_LIMITS,
     NO_IMAGE,
     BUILDING,
     BUILD_FAILED,
     STARTING,
     FALLEN,
     KIT_WAITS,
+    NO_SWAP_LIMIT,
     KIT_LIVES,
     KIT_FAILED,
     KIT_FALLEN,
@@ -2547,6 +2752,7 @@ export const SCREENS = [
     KIT_CARD_FAILED,
     KIT_CONFIRMED,
     KIT_NARROW,
+    WAITING,
     SETTINGS,
 ];
 
@@ -2580,8 +2786,9 @@ export async function serveMockup(options) {
 
 /**
  * gradus, the binary at `binary`, on `port` of 127.0.0.1, a free one if 0, with the flags `args`
- * besides, in the environment `env`, the process's if none: the address it prints, and how to stop
- * it. Fails if it ends, or says nothing of its address within `timeout` ms. If it ends later, before
+ * besides, in the environment `env`, the process's if none: the address it prints, without its token,
+ * which token.mjs keeps for its requests, and how to stop it. Fails if it ends, or says nothing of its
+ * address within `timeout` ms. If it ends later, before
  * it is stopped, what it said goes to the console: the pages that then fail to load would not say
  * why.
  */
@@ -2610,10 +2817,11 @@ export function startGradus(binary, { args = [], timeout = 10_000, env = process
                 return;
             }
             stdout += chunk;
-            const address = /gradus is at (http:\/\/127\.0\.0\.1:\d+\/)/.exec(stdout);
+            const address = /gradus is at (http:\/\/127\.0\.0\.1:\d+\/)\?token=(\w+)\s/.exec(stdout);
             if (address) {
                 settled = true;
                 clearTimeout(timer);
+                keepToken(address[1], address[2]);
                 resolve({
                     url: address[1],
                     close: async () => {
@@ -2649,12 +2857,15 @@ export function startGradus(binary, { args = [], timeout = 10_000, env = process
  *   and no output, as gofmt -l of a file formatted does — the tutor's checks by a run are runs of it —,
  *   and so does the show of a file of the lesson in the IDE;
  * - `no-docker`: its daemon does not answer; `no-access`: it refuses the learner's user;
+ * - `podman`: it is Podman's program by that name;
  * - `not-built`: no image; `building`: no image, and a build writes the lines of `building.txt`
  *   beside it and goes on until gradus stops; `failed`: no image, and a build writes `failed.txt`
  *   and fails; but in each of them the image of a tag kept is there: `kept` beside it lists them, those asked
  *   for in the other modes, which `asked` lists;
  * - `starting`: as `running`, but code-server never answers;
  * - `crashed`: as `running`, but a container ends at once, with 137;
+ * - `no-limits`: as `running`, but it holds no limit of a container's memory, swap and processes; `no-swap`:
+ *   it holds none of swap alone;
  * - `broken`: as `running`, but a container ends at once, with 127, the lines of `broken.txt` its log, and
  *   nothing answers in it.
  *
@@ -2680,8 +2891,9 @@ version)
     case "$mode" in
     no-docker) echo 'Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?' >&2; exit 1 ;;
     no-access) echo 'permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock' >&2; exit 1 ;;
+    podman) echo '{"Client":{"APIVersion":"6.2.1","Version":"6.2.1","BuiltTime":"Tue Nov 24 00:00:00 2026","OsArch":"linux/amd64","Os":"linux"}}'; exit 0 ;;
     esac
-    echo 29.10.1 ;;
+    echo '{"Client":{"Version":"29.10.1","BuildTime":"Tue Nov 24 19:47:54 2026"},"Server":{"Version":"29.10.1","Components":[{"Name":"Engine","Version":"29.10.1"}]}}' ;;
 image)
     case "$mode" in
     not-built|building|failed)
@@ -2696,7 +2908,13 @@ build)
     failed) cat "$here/failed.txt"; exit 1 ;;
     esac ;;
 volume) echo "$3" ;;
-info) echo 8589934592 ;;
+info)
+    limits='"MemoryLimit":true,"SwapLimit":true,"PidsLimit":true'
+    case "$mode" in
+    no-limits) limits='"MemoryLimit":false,"SwapLimit":false,"PidsLimit":false' ;;
+    no-swap) limits='"MemoryLimit":true,"SwapLimit":false,"PidsLimit":true' ;;
+    esac
+    echo '{"MemTotal":8589934592,'"$limits"'}' ;;
 run) echo 0000000000000000 ;;
 logs)
     if [ "$mode" = broken ]; then cat "$here/broken.txt"; exit 0; fi
@@ -2827,6 +3045,15 @@ export async function offline(page, origin) {
 }
 
 /**
+ * Brings the gradus of `screen` to what `state` draws, by its `reset`, the state's or else the screen's, and returns the
+ * page to draw: the one a reset of a course of its own gives, else `url`, that of the screen.
+ */
+export async function bring(gradus, url, screen, state) {
+    const opened = await (state.reset ?? screen.reset)?.(gradus);
+    return typeof opened === 'string' ? opened : url;
+}
+
+/**
  * Paints the whole page anew, the background of its root changed for two frames and changed back:
  * once many changes have been made to a page, Chrome may draw what they left untouched with edges
  * smoothed a shade otherwise than a page drawn at once, and not the same from one load to the next.
@@ -2851,13 +3078,18 @@ async function repaint(page) {
  * takes the state's step of its own. Of a state with a `part` the snapshot is of that element alone, by its
  * selector on the mockup and in gradus, laid as wide as it is there into the corner of the window, which is
  * as high as it: Chrome smooths an edge a shade otherwise by where on the page it stands.
+ *
+ * Both are drawn for a learner who asked for less motion, so nothing moves on either. To stop a motion as the
+ * snapshot is taken is not enough: a mark that moved is drawn in a layer of its own, and half seen, as a dot of the
+ * waiting is, it came out a shade otherwise by whether it still had one.
  */
 export async function shoot(browser, url, screen, state, { style, steps = [], mockup = false } = {}) {
     // A screen of the finish is drawn in the time zone its preparing chose: there the day of the finish is not the mockup's.
-    const context = await browser.newContext({
+    const context = await contextFor(browser, url, {
         viewport: screen.viewport,
         deviceScaleFactor: 1,
         timezoneId: screen.timezone,
+        reducedMotion: 'reduce',
     });
     try {
         // gradus's page of a screen with a clock of its own is drawn at that moment: the moment the board draws.

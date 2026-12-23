@@ -3,8 +3,10 @@
 //
 // write_file writes only inside the open lesson's folder, and with no lesson open it is refused;
 // it writes no setting of the IDE, nothing under .vscode/ and no *.code-workspace, which code-server
-// reads and may act on. read_file reads anywhere in the workspace; neither follows a link, and
-// neither leaves the workspace. These two run in gradus itself, so their check of the path is the
+// reads and may act on. It replaces a file that is there only while the file is as the tutor last saw
+// it, Seen, so that the learner's edits since then stay (entry 38). read_file reads anywhere in the
+// workspace, a long file in pages an engine gives whole; neither follows a link, and neither leaves
+// the workspace. These two run in gradus itself, so their check of the path is the
 // boundary. run runs a command of the list of the course's kit, its teacher.yaml, in a folder of
 // the workspace, with a limit of time, in the course's container (package container), which is its boundary: the
 // tools are given how to reach it, Exec. Its result carries an id, random, which a verdict names to
@@ -66,29 +68,43 @@ type Env struct {
 	Exec Exec
 	// Commands is what run may run: the list of the course's kit; empty, and there is no run.
 	Commands kits.List
+	// Seen is what the tutor saw of the files before the call, which the tools add to; nil, and it saw
+	// none.
+	Seen *Seen
 }
 
 // Run is a run of a command in the course's container: its id, the folder it ran in, relative to
-// the workspace, and how it ended.
+// the workspace, how it ended, and whether its command only reads, as the list of the kit says, so that
+// a verdict does not rest on it.
 type Run struct {
 	ID       string
 	Dir      string
 	Code     int
 	TimedOut bool
+	Reads    bool
 }
 
-// State is what the tools of one call share: where they work and the runs of the call. A run ends
+// State is what the tools of one call share: where they work, what the tutor has seen of the files and
+// the runs of the call. A run ends
 // with the context its tool is run in, the call's, which bounds it as it bounds the call.
 type State struct {
 	env Env
 
 	mu   sync.Mutex
 	runs map[string]Run
+
+	// files guards seen, and holds a write from its check to its end.
+	files sync.Mutex
+	seen  *Seen
 }
 
 // New is the state of the tools of a call, in env.
 func New(env Env) *State {
-	return &State{env: env, runs: map[string]Run{}}
+	seen := env.Seen
+	if seen == nil {
+		seen = NewSeen()
+	}
+	return &State{env: env, runs: map[string]Run{}, seen: seen}
 }
 
 // Ran is the run of this call with the id, if there is one.
@@ -138,11 +154,15 @@ func tool[In any](name, description string, s compiled, refused string, do func(
 
 const writeDescription = "Write a file in the open lesson's folder: its path in the course's workspace, counted from " +
 	"the workspace, inside the lesson's folder, and its whole content, which replaces what the file held: " +
-	"64 KiB at most, as read_file reads. Folders on the way are made. With no lesson open nothing is written; " +
+	"64 KiB at most, as read_file reads. A file that is there already is replaced while it is as you last saw it, in " +
+	"this call or an earlier one of the lesson: as you wrote it, read it to its end or were given it with the learner's " +
+	"check. One changed since, by the learner or a run, stays as it is, and the result says so; read_file gives it as it " +
+	"is now, or, of a file past 64 KiB or not text, nothing: that one stays until the learner removes it. Folders on the way are made. With no lesson open nothing is written; " +
 	"nor is a setting of the learner's IDE, under .vscode/ or a .code-workspace."
 
-const readDescription = "Read a text file of the course's workspace: its path, counted from the workspace. " +
-	"The result is its content."
+const readDescription = "Read a text file of the course's workspace, 64 KiB at most: its path, counted from the workspace. " +
+	"The first line of the result is gradus's: the size of the file, the hash of the whole of it, the page and how much of " +
+	"the file is left; its text follows. A file longer than some 35 KB comes in pages, from 1, and page names the one to read."
 
 // runDescription says what run takes: the commands of the list.
 func runDescription(commands kits.List) string {
@@ -161,6 +181,8 @@ type writeInput struct {
 
 type readInput struct {
 	Path string `json:"path"`
+	// Page is a whole number, as the schema checks it, which JSON may write as 2.0 or 2e0; 0, the first.
+	Page float64 `json:"page"`
 }
 
 // RunInput is the input of run, as the model gives it, and the body of gradus's own API that runs it
@@ -213,13 +235,38 @@ func (s *State) write(_ context.Context, in writeInput) (string, error) {
 	if err := unlinked(root, path); err != nil {
 		return "", err
 	}
-	if info, err := root.Lstat(path); err == nil && !info.Mode().IsRegular() {
-		return "", fmt.Errorf("%q is not a file", in.Path)
+	s.files.Lock()
+	defer s.files.Unlock()
+	if err := s.replaceable(root, path, in); err != nil {
+		return "", err
 	}
 	if err := root.WriteFile(path, []byte(in.Content), fileMode); err != nil {
 		return "", err
 	}
+	s.seen.Given(path, in.Content)
 	return fmt.Sprintf("%s is written: %d bytes.", filepath.ToSlash(path), len(in.Content)), nil
+}
+
+// replaceable says why the write may not replace what is at path, if it may not: no file, or a file
+// whose text now the tutor has not seen, which would be lost (DECISIONS.md, entry 38). An empty file,
+// or one that holds what is written, loses nothing.
+func (s *State) replaceable(root *os.Root, path string, in writeInput) error {
+	data, err := readFile(root, path)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil
+	case errors.Is(err, errNotRegular):
+		return fmt.Errorf("%q is not a file", in.Path)
+	case errors.Is(err, errTooLarge):
+		return fmt.Errorf("%q is there already, with more than the %d bytes read_file reads, and stays as it is until the learner removes it", in.Path, ReadLimit)
+	case err != nil:
+		return err
+	case len(data) == 0 || string(data) == in.Content:
+		return nil
+	case !isText(data):
+		return fmt.Errorf("%q is there already, is not text, which read_file reads, and stays as it is until the learner removes it", in.Path)
+	}
+	return s.seen.check(in.Path, data)
 }
 
 func (s *State) read(_ context.Context, in readInput) (string, error) {
@@ -256,7 +303,16 @@ func (s *State) read(_ context.Context, in readInput) (string, error) {
 	if !isText(data) {
 		return "", fmt.Errorf("%q is not text", in.Path)
 	}
-	return string(data), nil
+	pages := provider.Pages(string(data), pageRoom)
+	if in.Page > float64(len(pages)) {
+		return "", fmt.Errorf("%q has %d pages, and no page %.0f", in.Path, len(pages), in.Page)
+	}
+	page, sum := max(int(in.Page), 1), sumOf(data)
+	s.files.Lock()
+	defer s.files.Unlock()
+	changed := page > 1 && s.seen.changed(path, sum)
+	s.seen.page(path, sum, page, len(pages))
+	return sayPage(path, len(data), sum, page, pages, changed), nil
 }
 
 func (s *State) run(ctx context.Context, in RunInput) (string, error) {
@@ -285,7 +341,7 @@ func (s *State) run(ctx context.Context, in RunInput) (string, error) {
 		return "", err
 	}
 	s.mu.Lock()
-	s.runs[id] = Run{ID: id, Dir: filepath.ToSlash(dir), Code: res.Code, TimedOut: res.TimedOut}
+	s.runs[id] = Run{ID: id, Dir: filepath.ToSlash(dir), Code: res.Code, TimedOut: res.TimedOut, Reads: s.env.Commands.Reads(in.Command)}
 	s.mu.Unlock()
 	return said(id, in.Command, s.env.Commands.Limit.String(), res), nil
 }

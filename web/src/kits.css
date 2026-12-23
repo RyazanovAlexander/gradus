@@ -161,7 +161,10 @@
     gap: 24px;
 }
 
-/* A tile fills its cell. The menu of a kit of the learner's own lies over the corner of the picture, not in the link. */
+/*
+ * A tile fills its cell. The menu of a kit of the learner's own is not in the link: it stands under the
+ * picture, which may be as wide as the tile, at the right end of the line of the categories.
+ */
 .kits-grid > li {
     position: relative;
     display: grid;
@@ -169,7 +172,7 @@
 
 .kits-grid .course-menu {
     position: absolute;
-    top: 9px;
+    top: 156px;
     right: 9px;
 }
 
@@ -279,6 +282,14 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
+}
+
+/* The first line of the words of a kit of the learner's own ends before the button of its menu, and is as high. */
+.kits-tile-by-menu > :first-child {
+    box-sizing: border-box;
+    min-height: 28px;
+    padding-right: 44px;
+    align-content: flex-start;
 }
 
 /* The kit's categories over what it is for, each a mark of one colour, whatever the category. */

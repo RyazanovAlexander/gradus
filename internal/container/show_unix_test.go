@@ -130,12 +130,18 @@ func TestAShowStartsNothing(t *testing.T) {
 	if _, err := m.Show(context.Background(), testCourse, "a.go"); !errors.Is(err, ErrStopping) {
 		t.Errorf("once gradus stops: %v", err)
 	}
-	if !m.Shows(testKit, false) || m.Shows(testKit, true) {
+	if !m.Shows(testKit, "lesson/a.go", false) || m.Shows(testKit, "lesson", true) {
 		t.Error("the IDE shows a file and not a folder")
+	}
+	// The settings of the folder are covered in the container (settings.go); those below it are not.
+	for path, want := range map[string]bool{".vscode": false, ".vscode/launch.json": false, ".vscode.moved": true, "lesson/.vscode/launch.json": true} {
+		if got := m.Shows(testKit, path, false); got != want {
+			t.Errorf("the IDE shows %s: %v, want %v", path, got, want)
+		}
 	}
 	web := testKit
 	web.Container.CodeServer = nil
-	if m.Shows(web, false) || m.Shows(kits.Kit{}, false) {
+	if m.Shows(web, "a.go", false) || m.Shows(kits.Kit{}, "a.go", false) {
 		t.Error("an interface not code-server, or none, shows a file")
 	}
 }

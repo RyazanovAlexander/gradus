@@ -9,9 +9,11 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"path/filepath"
 	"strings"
 
 	"github.com/RyazanovAlexander/gradus/internal/container"
+	"github.com/RyazanovAlexander/gradus/internal/token"
 	"github.com/RyazanovAlexander/gradus/internal/workspace"
 )
 
@@ -19,16 +21,24 @@ import (
 // keeps, escaped in JSON, and the rest.
 const maxAnswer = 1 << 20
 
-// Remote is run's way to the container of the course with the id in gradus mcp: gradus's own API at
+// Remote is run's way to the container of the course in the folder in gradus mcp: gradus's own API at
 // its address, gradus, `POST /api/courses/{id}/run` with the command and its folder, which gradus
 // checks again and runs in the course's container, and answers with how it ended, or why it did not
 // run. gradus mcp, which an engine starts, keeps no container, and is not given the learner's
 // environment, which says where Docker is. The request ends with the context it is sent in, the call
-// of the tool; it never goes through a proxy, the address being the loopback's.
-func Remote(gradus, id string) workspace.Exec {
+// of the tool; it never goes through a proxy, the address being the loopback's. It brings gradus's
+// token, read from its file beside the course's folder for each command (DECISIONS.md, entry 46): the
+// engine, which starts gradus mcp, is given it nowhere — not in the arguments, which every user of the
+// machine reads, nor in its own environment.
+func Remote(gradus, folder string) workspace.Exec {
 	client := &http.Client{Transport: &http.Transport{Proxy: nil, DisableCompression: true}}
-	endpoint := strings.TrimSuffix(gradus, "/") + "/api/courses/" + url.PathEscape(id) + "/run"
+	endpoint := strings.TrimSuffix(gradus, "/") + "/api/courses/" + url.PathEscape(filepath.Base(folder)) + "/run"
 	return func(ctx context.Context, dir string, argv []string) (container.Result, error) {
+		key, err := token.Read(filepath.Dir(folder))
+		if err != nil {
+			// Why names a folder of the learner's, which the model has no need of.
+			return container.Result{}, errors.New("the file of gradus's token, beside the courses, cannot be read")
+		}
 		body, err := json.Marshal(workspace.RunInput{Command: argv, Dir: dir})
 		if err != nil {
 			return container.Result{}, err
@@ -38,6 +48,7 @@ func Remote(gradus, id string) workspace.Exec {
 			return container.Result{}, err
 		}
 		request.Header.Set("Content-Type", "application/json")
+		key.Authorize(request.Header)
 		response, err := client.Do(request)
 		if err != nil {
 			if ctx.Err() != nil {

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/RyazanovAlexander/gradus/internal/provider"
+	"github.com/RyazanovAlexander/gradus/internal/token"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/kits"
 )
@@ -62,7 +63,7 @@ type (
 // Each stream is a page of the course that is open, which keeps the course's container: once none
 // has been for its grace, the container stops (container.Manager.Hold). The stream outlives the
 // write timeout of the server: each write sets its own deadline.
-func streamEvents(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, env Environment, lang func() string) {
+func streamEvents(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, env Environment, key token.Token, lang func() string) {
 	var after int64
 	if last := r.Header.Get("Last-Event-ID"); last != "" {
 		var err error
@@ -87,7 +88,7 @@ func streamEvents(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide I
 	}
 	id := r.PathValue("id")
 	defer ide.Hold(id)()
-	ideStates, stopIDE := watchIDE(r.Context(), r.Host, ide, env, id, func() kits.Named {
+	ideStates, stopIDE := watchIDE(r.Context(), ideAddress(id, r.Host, key), ide, env, id, func() kits.Named {
 		// A journal that cannot be read is the stream's to say: the IDE is of no kit meanwhile.
 		named, _ := tu.Kit(id)
 		return named

@@ -9,7 +9,8 @@
 // some, and the page of a kit, its image built and not, and of a kit of the learner's own, against
 // draft/mockup/Kits.dc.html, KitsOwn.dc.html, Kit.dc.html and KitOwn.dc.html, the dialog that deletes such a
 // kit, alone, against draft/mockup/KitDeletion.dc.html, and the card of a kit in
-// the chat of a course and of a lesson, alone, against its states on draft/mockup/ChatKit.dc.html. The check of `just ci-web-mockup`. GRADUS names the binary to compare, which the
+// the chat of a course and of a lesson, alone, against its states on draft/mockup/ChatKit.dc.html, and the places where
+// the learner waits for the tutor, alone, against draft/mockup/Waiting.dc.html. The check of `just ci-web-mockup`. GRADUS names the binary to compare, which the
 // recipe builds.
 //
 // Each screen is drawn by a gradus of its own, with a folder of courses of its own, so that what one
@@ -24,7 +25,19 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { after, before, test } from 'node:test';
 
-import { compare, launch, OUT, record, SCREENS, serveGradus, serveMockup, shoot, steps, style } from '../screens.mjs';
+import {
+    bring,
+    compare,
+    launch,
+    OUT,
+    record,
+    SCREENS,
+    serveGradus,
+    serveMockup,
+    shoot,
+    steps,
+    style,
+} from '../screens.mjs';
 
 const binary = process.env.GRADUS;
 let browser;
@@ -70,8 +83,7 @@ for (const screen of SCREENS) {
                 steps: steps(screen.departures),
                 mockup: true,
             });
-            await (state.reset ?? screen.reset)?.(gradus);
-            const actual = await shoot(browser, url, screen, state);
+            const actual = await shoot(browser, await bring(gradus, url, screen, state), screen, state);
             const { pixels, box, diff } = await compare(page, expected, actual);
             if (pixels > 0) {
                 const base = await record(OUT, `${screen.name} ${state.name}`, { expected, actual, diff });

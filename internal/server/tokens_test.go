@@ -21,7 +21,7 @@ import (
 func TestTheRouteGivesTheTokensOfTheOpenLessonAsItsCallsEnd(t *testing.T) {
 	p := &fake.Provider{Events: []provider.Event{provider.Message{Text: "Да."}, provider.Usage{Input: 100, Output: 10, CacheRead: 5000}}}
 	tu := newTutor(t, context.Background(), p)
-	handler, store := Handler(tu, testEnv(), testIDE(), testSettings()), tu.Store()
+	handler, store := signedIn(tu, testEnv(), testIDE(), testSettings()), tu.Store()
 	id := routed(t, store)
 	// The call that opens the lesson, as the tutor writes one, its tokens reported.
 	call, err := store.Append(id, journal.Gradus, tutor.TypeCallStarted, tutor.CallStarted{Cause: 1, Provider: "fake"})

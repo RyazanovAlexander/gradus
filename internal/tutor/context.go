@@ -792,7 +792,7 @@ func lessonLegend(dropped int) string {
 		"written in it —, as many as fit in " + strconv.Itoa(pathsBudget) + " characters, and how many files more it had, " +
 		"not named (more): past those characters, or named by «Проверить» without their text, which read_file may " +
 		"refuse; each verdict on " +
-		"it — whether the solution was right (passed), its mark, executed when it rests on runs, judged when on none, " +
+		"it — whether the solution was right (passed), its mark, executed when it rests on a run that checks, judged when on none, " +
 		"when it was given (at), and, in a lesson of steps, the task it was on, by its number from 1 (task); how it was " +
 		"closed (closed: right, by a verdict that the solution is right — in a lesson of steps, on its last task, none " +
 		"skipped —; skipped, by «Пропустить», or by a verdict on its last task after one was skipped; replaced, by the " +

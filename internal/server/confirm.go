@@ -18,7 +18,8 @@ import (
 // kitConfirmation is what the learner is shown of a kit of their own to confirm it, as GET
 // /api/kits/{id}/confirmation gives it (DECISIONS.md, entry 45): whether it is confirmed as it is —
 // kits.Ready —, waits for it — kits.Unconfirmed — or cannot be read — kits.Unreadable, with why, in
-// English, as the errors of a build are, and so are all of them once their folder cannot be read —; and, of one gradus reads, its card, with the hash the
+// English, as the errors of a build are, but a fault of the YAML of its files in the language of the
+// interface, and so are all of them once their folder cannot be read —; and, of one gradus reads, its card, with the hash the
 // confirmation names, and the contents of its files that are text, by their paths, all of one reading
 // of the folder; and, of any, the hash of its files, if they could all be read, and the earlier version
 // the learner may put back in their place, if one is kept. MarksFault is why the learner's confirmations
@@ -57,7 +58,7 @@ func routeConfirmation(mux *http.ServeMux, registry *kits.Registry, env Environm
 		}
 		shown := kitConfirmation{ID: id, Standing: named.Standing, Hash: own.Hash}
 		if own.Err != nil {
-			shown.Error = own.Err.Error()
+			shown.Error = kits.Said(own.Err, lang())
 		} else {
 			card := own.Card()
 			shown.Card, shown.Texts = &card, own.Texts()

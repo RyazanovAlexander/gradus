@@ -80,8 +80,8 @@ export type Run = { call: number; command: string[]; dir: string; ran: Ran | nul
 
 /**
  * A verdict of the tutor, give_verdict: the call it came in, whether the solution is right, the ids
- * of the runs it rests on — none for one judged by eye —, whether gradus kept it, which its result
- * says, and then the lesson it is on, by the seq of the call of start_lesson that opened it, and the
+ * of the runs it names, whether gradus kept it, which its result says, and then whether it was checked
+ * by a run — judged by eye it may name runs too, of commands that only read —, the lesson it is on, by the seq of the call of start_lesson that opened it, and the
  * task of the lesson it is on with how many the lesson has (DECISIONS.md, entry 40), 0 of 0 for one
  * on the lesson whole.
  */
@@ -90,6 +90,7 @@ export type Verdict = {
     passed: boolean;
     runs: string[];
     kept: boolean;
+    executed: boolean;
     lesson: number;
     task: number;
     of: number;
@@ -317,7 +318,7 @@ function take(state: Conversation, entry: Entry): Conversation {
                           ...next,
                           verdicts: {
                               ...state.verdicts,
-                              [seq]: { call, ...input, kept: false, lesson: 0, task: 0, of: 0 },
+                              [seq]: { call, ...input, kept: false, executed: false, lesson: 0, task: 0, of: 0 },
                           },
                       };
             }
@@ -555,6 +556,8 @@ function kept(state: Conversation, tool: number, verdict: Verdict, result: strin
         return state;
     }
     const task = verdictTask(result);
+    // A result that says no mark: by whether the verdict names runs, as gradus reads it.
+    const executed = verdictExecuted(result) ?? verdict.runs.length > 0;
     const ends = task === null ? (verdict.passed ? 'passed' : null) : closedBy(result);
     // The tasks it closes: the one it found right, or those an earlier gradus's verdict marked done.
     const marks = 'steps' in verdict && Array.isArray(verdict.steps) ? (verdict.steps as boolean[]) : [];
@@ -563,7 +566,7 @@ function kept(state: Conversation, tool: number, verdict: Verdict, result: strin
         ...passTasks(state, lesson, done),
         verdicts: {
             ...state.verdicts,
-            [tool]: { ...verdict, kept: true, lesson, task: task?.task ?? 0, of: task?.of ?? 0 },
+            [tool]: { ...verdict, kept: true, executed, lesson, task: task?.task ?? 0, of: task?.of ?? 0 },
         },
         passed: ends === 'passed' ? [...state.passed, lesson] : state.passed,
         skipped: ends === 'skipped' ? [...state.skipped, lesson] : state.skipped,
@@ -897,18 +900,32 @@ export function verdictFolder(result: string): string | null {
  * (internal/lesson, VerdictTask): null for a verdict on the lesson whole, or a result of an earlier gradus.
  */
 export function verdictTask(result: string): { task: number; of: number } | null {
-    if (verdictFolder(result) === null) {
-        return null;
-    }
-    // After the folder as gradus wrote it, a string of JSON, read as folderAfter reads it.
-    const rest = result.slice(keptOn.length);
-    const quoted = /^"(?:[^"\\]|\\.)*"/.exec(rest)?.[0] ?? '';
-    const named = /^, on its task (\d+) of (\d+):/.exec(rest.slice(quoted.length));
+    const named = /^, on its task (\d+) of (\d+):/.exec(afterVerdictFolder(result) ?? '');
     if (named === null) {
         return null;
     }
     const [task, of] = [Number(named[1]), Number(named[2])];
     return task >= 1 && task <= of ? { task, of } : null;
+}
+
+/**
+ * Whether the result of a verdict kept says that it was checked by a run, its mark, and not by eye
+ * (internal/lesson, VerdictMark): null for a result that says neither.
+ */
+export function verdictExecuted(result: string): boolean | null {
+    // An earlier gradus's names no folder.
+    const rest = afterVerdictFolder(result) ?? /^The verdict is kept(:.*)$/s.exec(result)?.[1] ?? '';
+    const mark = /^(?:, on its task \d+ of \d+)?: the solution is (?:right|wrong), (executed|judged)\./.exec(rest)?.[1];
+    return mark === undefined ? null : mark === 'executed';
+}
+
+/** The result of a verdict kept after the folder it names, a string of JSON as gradus wrote it; null for one that names none. */
+function afterVerdictFolder(result: string): string | null {
+    if (verdictFolder(result) === null) {
+        return null;
+    }
+    const rest = result.slice(keptOn.length);
+    return rest.slice((/^"(?:[^"\\]|\\.)*"/.exec(rest)?.[0] ?? '').length);
 }
 
 /**

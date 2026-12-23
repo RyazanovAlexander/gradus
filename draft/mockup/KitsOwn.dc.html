@@ -91,13 +91,13 @@ a{color:#F2B866}a:hover{color:#FFD08A}
 </div>
 <div style="padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 8px">
 <sc-if value="{{ kit.read }}" hint-placeholder-val="{{ true }}">
-<div style="display: flex; flex-wrap: wrap; gap: 6px">
+<div style="box-sizing: border-box; min-height: {{ kit.lineHeight }}; padding-right: {{ kit.lineEnd }}; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px">
 <sc-for each="{{ kit.categories }}" as="category">
 <span style="padding: 1px 8px; border: 1px solid #4A525E; border-radius: 10px; color: #A3ABB6; font-size: 12px; line-height: 18px; font-weight: 600">{{ category.name.ru }}</span>
 </sc-for>
 </div>
 </sc-if>
-<div style="color: #A3ABB6">{{ kit.purpose.ru }}</div>
+<div style="padding-right: {{ kit.purposeEnd }}; color: #A3ABB6">{{ kit.purpose.ru }}</div>
 <sc-if value="{{ kit.waits }}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; align-items: center; gap: 8px; margin-top: 4px; font-size: 14px; line-height: 20px; font-weight: 600; color: #F2B866"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" style="flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; color: #F2B866"><circle cx="8" cy="8" r="6"></circle><path d="M8 4.75 V8.5 M8 11 V11.2"></path></svg>Ждёт подтверждения</div>
 </sc-if>
@@ -110,7 +110,7 @@ a{color:#F2B866}a:hover{color:#FFD08A}
 </div>
 </a>
 <sc-if value="{{ kit.own }}" hint-placeholder-val="{{ false }}">
-<div style="position: absolute; right: 9px; top: 9px; display: inline-flex">
+<div style="position: absolute; right: 9px; top: 156px; display: inline-flex">
 <button type="button" aria-label="Действия с набором «{{ kit.name }}»" aria-expanded="{{ kit.expanded }}" onClick="{{ kit.toggleMenu }}" style="width: 44px; height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 12px; background: #2F353E; color: #ECEEF1; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" style="fill: currentColor; stroke: none"><circle cx="5" cy="10" r="1.5"></circle><circle cx="10" cy="10" r="1.5"></circle><circle cx="15" cy="10" r="1.5"></circle></svg></button>
 <sc-if value="{{ kit.menu }}" hint-placeholder-val="{{ false }}">
 <div role="menu" style="position: absolute; right: 0; top: 46px; z-index: 3; width: 248px; box-sizing: border-box; padding: 6px; border-radius: 14px; background: #23272E; border: 1px solid #3A414B; display: flex; flex-direction: column">
@@ -138,6 +138,8 @@ const at = (kit) => kit.folder || kit.id;
 const all = [...(globalThis.DC_KITS || []), ...OWN.map((kit) => ({ ...kit, own: true }))]
 .map((kit) => ({
 ...kit, read: !kit.unread, page: kit.own ? 'KitOwn.dc.html' : 'Kit.dc.html',
+// The first line of the words of the learner's own ends before the button of the menu.
+lineHeight: kit.own ? '28px' : '0', lineEnd: kit.own ? '44px' : '0', purposeEnd: kit.unread ? '44px' : '0',
 menu: kit.own && s.menu === kit.folder, expanded: String(s.menu === kit.folder), toggleMenu: () => this.setState({ menu: s.menu === kit.folder ? null : kit.folder, tip: null })
 }))
 .sort((a, b) => (at(a) < at(b) ? -1 : 1));

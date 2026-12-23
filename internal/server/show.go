@@ -9,6 +9,7 @@ import (
 
 	"github.com/RyazanovAlexander/gradus/internal/container"
 	"github.com/RyazanovAlexander/gradus/internal/course"
+	"github.com/RyazanovAlexander/gradus/internal/token"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/internal/workspace"
 	"github.com/RyazanovAlexander/gradus/kits"
@@ -24,9 +25,9 @@ import (
 
 // Shower shows a path of a course's workspace in the course's environment. *container.Manager is it.
 type Shower interface {
-	// Shows says whether the environment of a course of the kit shows a path of the kind, a folder or
-	// a file.
-	Shows(kit kits.Kit, dir bool) bool
+	// Shows says whether the environment of a course of the kit shows the path, counted from the
+	// workspace, with slashes, of the kind, a folder or a file.
+	Shows(kit kits.Kit, path string, dir bool) bool
 	// Show shows the path, counted from the workspace, with slashes, in the environment of the
 	// course, and gives the area of the lesson's page that shows it. container.ErrNotRunning while the
 	// environment does not run, container.ErrNotFile when it finds no such file, container.ErrNoWindow
@@ -38,7 +39,7 @@ type Shower interface {
 const showTimeout = 30 * time.Second
 
 // routeShow adds the paths of a course's workspace the environment shows, and their show.
-func routeShow(mux *http.ServeMux, tu *tutor.Tutor, ide IDE, env Environment, lang func() string) {
+func routeShow(mux *http.ServeMux, tu *tutor.Tutor, ide IDE, env Environment, key token.Token, lang func() string) {
 	mux.HandleFunc("GET /api/courses/{id}/paths", func(w http.ResponseWriter, r *http.Request) {
 		id := r.PathValue("id")
 		if !tu.Store().Has(id) {
@@ -57,14 +58,14 @@ func routeShow(mux *http.ServeMux, tu *tutor.Tutor, ide IDE, env Environment, la
 		}
 		paths := []string{}
 		for _, each := range all {
-			if ide.Shows(kit, each.Dir) {
+			if ide.Shows(kit, each.Path, each.Dir) {
 				paths = append(paths, each.Path)
 			}
 		}
 		writeJSON(w, http.StatusOK, map[string][]string{"paths": paths})
 	})
 	mux.HandleFunc("POST /api/courses/{id}/show", func(w http.ResponseWriter, r *http.Request) {
-		showPath(w, r, tu, ide, env, lang())
+		showPath(w, r, tu, ide, env, key, lang())
 	})
 }
 
@@ -81,12 +82,12 @@ func shownKit(tu *tutor.Tutor, ide IDE, id string) (kits.Kit, error) {
 
 // showPath takes {"path": "…"}, a path the lesson's page asks to show, counted from the workspace,
 // and shows it in the course's environment: 200 and {"area": …}, the area of the page that shows
-// it; 400 for a path outside the workspace, through a link, or of a kind the environment does not
+// it; 400 for a path outside the workspace, through a link, or one the environment does not
 // show; 404 for a course or a path that is not there; 409 with the state of the IDE, as GET
 // /api/courses/{id}/ide gives it, while the environment does not run — the page asks again once it
 // runs —; 504 when no window of it took the path; 503 once gradus stops. The body is JSON, so a page
 // of another site cannot send it without a preflight.
-func showPath(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, env Environment, lang string) {
+func showPath(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, env Environment, key token.Token, lang string) {
 	var in struct {
 		Path string `json:"path"`
 	}
@@ -111,8 +112,8 @@ func showPath(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, 
 	case err != nil:
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
-	case !ide.Shows(kit, dir):
-		writeError(w, http.StatusBadRequest, "the course's environment does not show a path of this kind")
+	case !ide.Shows(kit, path, dir):
+		writeError(w, http.StatusBadRequest, "the course's environment does not show this path")
 		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), showTimeout)
@@ -126,7 +127,7 @@ func showPath(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE, 
 	case errors.Is(err, container.ErrNotRunning):
 		named, _ := tu.Kit(id)
 		waitForDocker(w)
-		writeJSON(w, http.StatusConflict, ideOf(r.Context(), ide, env, r.Host, id, named, lang))
+		writeJSON(w, http.StatusConflict, ideOf(r.Context(), ide, env, ideAddress(id, r.Host, key), id, named, lang))
 	case errors.Is(err, container.ErrNotFile):
 		writeError(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, container.ErrNoWindow), errors.Is(err, context.DeadlineExceeded):

@@ -37,6 +37,22 @@ func TestTheKitsOfTheBinaryAreRead(t *testing.T) {
 	}
 }
 
+// The commands of the kits that only read, checking nothing of a solution, are these: a run of one makes
+// no verdict checked by running (DECISIONS.md, entry 32).
+func TestTheCommandsOfTheKitsThatOnlyRead(t *testing.T) {
+	var reading []string
+	for _, kit := range kits.Builtin {
+		for _, command := range kit.Commands.Commands {
+			if command.Reads {
+				reading = append(reading, kit.ID+": "+strings.Join(command.Run, " "))
+			}
+		}
+	}
+	if want := []string{"rattle: rattle-doc", "system-design: excalidraw-outline"}; !slices.Equal(reading, want) {
+		t.Errorf("the commands that only read are %q, want %q", reading, want)
+	}
+}
+
 // The kits of the repository's folder are those of the binary, each with its example, which the
 // binary does not embed: a file of a kit's folder the contract does not name, which the binary does
 // not embed either, or a kit with no example, fails here.
@@ -451,6 +467,184 @@ func TestTheStepsOfTheKitsHaveTheirNamesInEnglish(t *testing.T) {
 			}
 		}
 	}
+}
+
+// The versions the name of a step gives, in each language, are those its instruction pins: a version
+// raised in an ARG and not in the name fails here, before the card of a build, the description of the
+// environment and the tutor's prompt, which repeat the name, tell the version before.
+func TestTheStepsOfTheKitsNameTheVersionsTheyPin(t *testing.T) {
+	for _, kit := range kittest.Kits(t) {
+		steps := stepsOf(string(kit.Image.Dockerfile()))
+		if len(steps) != len(kit.Image.Marks) {
+			t.Fatalf("%s has %d steps here and %d in its marks", kit.ID, len(steps), len(kit.Image.Marks))
+		}
+		for i, mark := range kit.Image.Marks {
+			for _, name := range []string{mark, kit.StepIn(mark, language.English)} {
+				if missing := unpinned(name, steps[i]); len(missing) != 0 {
+					t.Errorf("the step %q of %s names %q, and its instruction pins %q", name, kit.ID, missing, steps[i])
+				}
+			}
+			if named, english := versionsIn(mark), versionsIn(kit.StepIn(mark, language.English)); !slices.Equal(named, english) {
+				t.Errorf("the step %q of %s names %q, and in English %q", mark, kit.ID, named, english)
+			}
+		}
+	}
+}
+
+// The versions of a step are read as its Dockerfile writes them: by an ARG it uses, the last one
+// above it, by a package's own version and by the tag of its base, and no other's.
+func TestStepsOfReadsTheVersionsOfAStep(t *testing.T) {
+	const dockerfile = `ARG BASE=1.0
+FROM scratch
+FROM example.com:5000/base:4.149.1@sha256:00
+ARG GCC_VERSION=4:14.2.0-1
+ARG COMMIT="3237c1496bb7566637d2bacf51c67d8c984d4e56"
+ARG LEAN_VERSION=4.37.0-rc1
+ARG FOLDER=/include/c++/16.2.0/bits
+ARG OTHER_VERSION=9.9.9
+# step: all of it
+RUN set -eu; \
+    # ${OTHER_VERSION} is not used here
+    apt-get install "gcc=${GCC_VERSION}" 'perf=7.3.4-1~bpo13+1'; \
+
+    fetch "$COMMIT" "${FOLDER}" "${LEAN_VERSION}"
+ARG GCC_VERSION=15.0.0
+ENV OTHER=${OTHER_VERSION}
+COPY --chown=1000 x /
+`
+	steps := stepsOf(dockerfile)
+	if len(steps) != 3 {
+		t.Fatalf("the steps are %q", steps)
+	}
+	for _, c := range []struct {
+		name    string
+		step    int
+		missing []string
+	}{
+		{"code-server 4.149.1", 0, nil},
+		{"code-server 4.149.2", 0, []string{"4.149.2"}},
+		{"gcc 14.2.0 и perf 7.3.4", 1, nil},
+		{"gcc v14.2.0, perf 7.3.5", 1, []string{"7.3.5"}},
+		{"gcc 14.2", 1, []string{"14.2"}},
+		{"gcc 15.0.0", 1, []string{"15.0.0"}},
+		{"other 9.9.9", 1, []string{"9.9.9"}},
+		{"Rattle 3237c14", 1, nil},
+		{"Rattle 3237c15", 1, []string{"3237c15"}},
+		{"libstdc++ GCC 16", 1, nil},
+		{"GCC 17's libstdc++", 1, []string{"17"}},
+		{"Lean 4.37.0-rc1", 1, nil},
+		{"Lean 4.37.0", 1, []string{"4.37.0"}},
+		{"Lean 4.36.0", 1, []string{"4.36.0"}},
+		{"Mathlib (v4.38.0-rc1)", 1, []string{"4.38.0-rc1"}},
+		{"Lean 4 4.36.0", 1, []string{"4.36.0"}},
+		{"PostgreSQL 19beta2", 1, []string{"19beta2"}},
+		{"Debian 13.2", 1, []string{"13.2"}},
+		{"Qwen3-0.6B, x86-64, AVX2, Lean 4 и Debian 13", 2, nil},
+	} {
+		if missing := unpinned(c.name, steps[c.step]); !slices.Equal(missing, c.missing) {
+			t.Errorf("%q names %q beyond %q, want %q", c.name, missing, steps[c.step], c.missing)
+		}
+	}
+}
+
+// stepsOf are the instructions of a Dockerfile BuildKit numbers, in their order, each as what it
+// pins: the values of the ARGs it uses but the sums, the versions it gives packages by name=version, and the tag of
+// its base.
+func stepsOf(dockerfile string) [][]string {
+	var (
+		steps [][]string
+		args  = map[string]string{}
+		used  = regexp.MustCompile(`\$\{?(\w+)`)
+		sum   = regexp.MustCompile(`^[0-9a-f]{64}$`)
+		given = regexp.MustCompile(`[\w.+-]=(\d+\.\d[^\s"';\\]*)`)
+		tag   = regexp.MustCompile(`:([^:/@\s]+)(?:@|\s|$)`)
+	)
+	for _, instruction := range instructionsOf(dockerfile) {
+		word, rest, _ := strings.Cut(instruction, " ")
+		switch word = strings.ToUpper(word); word {
+		case "ARG":
+			name, value, _ := strings.Cut(strings.TrimSpace(rest), "=")
+			args[name] = strings.Trim(value, `"'`)
+		case "FROM", "RUN", "COPY", "ADD", "WORKDIR":
+			if word == "FROM" && strings.TrimSpace(rest) == "scratch" {
+				continue // The empty image, which BuildKit does not number.
+			}
+			pins := []string{}
+			for _, use := range used.FindAllStringSubmatch(rest, -1) {
+				if value := args[use[1]]; value != "" && !sum.MatchString(value) && !slices.Contains(pins, value) {
+					pins = append(pins, value)
+				}
+			}
+			for _, version := range given.FindAllStringSubmatch(rest, -1) {
+				pins = append(pins, version[1])
+			}
+			if base := tag.FindStringSubmatch(rest); word == "FROM" && base != nil {
+				pins = append(pins, base[1])
+			}
+			steps = append(steps, pins)
+		}
+	}
+	return steps
+}
+
+// instructionsOf are the instructions of a Dockerfile, each on one line, without the comments and the
+// empty lines Docker skips inside one too.
+func instructionsOf(dockerfile string) []string {
+	var instructions []string
+	goesOn := false
+	for line := range strings.Lines(dockerfile) {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		text, more := strings.CutSuffix(line, `\`)
+		if goesOn {
+			instructions[len(instructions)-1] += text
+		} else {
+			instructions = append(instructions, text)
+		}
+		goesOn = more
+	}
+	return instructions
+}
+
+// numberedNames are the names of programs with a number of their own, which no instruction pins.
+var numberedNames = regexp.MustCompile(`\b(Lean 4|Debian 13)(,|\s|$)`)
+
+// versionsIn are the versions the name of a step gives: each word that starts as a number does, after
+// a v or not, whatever ends it, and the first seven digits of a commit.
+func versionsIn(name string) []string {
+	version := regexp.MustCompile(`^(?:\d.*|[0-9a-f]{7})$`)
+	var versions []string
+	for word := range strings.FieldsSeq(numberedNames.ReplaceAllString(name, "$2")) {
+		if word = strings.TrimPrefix(strings.TrimSuffix(strings.Trim(word, ",()"), "'s"), "v"); version.MatchString(word) {
+			versions = append(versions, word)
+		}
+	}
+	return versions
+}
+
+// unpinned are the versions the name of a step gives that none of its pins is. A name gives a version
+// as its pin does, or without what Debian adds to it, its epoch before and its revision after; a commit by its first seven
+// digits, and a version by its first number alone where it is the folder of that version.
+func unpinned(name string, pins []string) []string {
+	var (
+		upstream = regexp.MustCompile(`^(?:\d+:)?v?(\d+(?:\.\d+)*)(?:-\d|[+~]|$)`)
+		commit   = regexp.MustCompile(`^[0-9a-f]{40}$`)
+		inFolder = regexp.MustCompile(`/(\d+)(?:\.\d+)+(?:/|$)`)
+		short    []string
+	)
+	for _, pin := range pins {
+		short = append(short, strings.TrimPrefix(pin, "v"))
+		if commit.MatchString(pin) {
+			short = append(short, pin[:7])
+		} else if version := upstream.FindStringSubmatch(pin); version != nil {
+			short = append(short, version[1])
+		} else if folder := inFolder.FindStringSubmatch(pin); folder != nil {
+			short = append(short, folder[1])
+		}
+	}
+	return slices.DeleteFunc(versionsIn(name), func(version string) bool { return slices.Contains(short, version) })
 }
 
 // A kit of this repository has three examples of courses, as many as a row of its page holds, and

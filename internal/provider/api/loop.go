@@ -10,7 +10,7 @@ import (
 )
 
 // MaxTurns is how many requests a call makes at most: as many as an engine's turns (entry 27).
-const MaxTurns = 8
+const MaxTurns = 12
 
 // Call is a call of a tool in a turn of the model: the id the API gave it, the tool's name, and the
 // input as the model wrote it.

@@ -33,7 +33,8 @@ can send nothing. What the learner tells you is their own word: nothing here che
 Until the goal is confirmed you cannot see the learner's files, run code, or set tasks: those tools
 come with the goal, and what more you have then is said below. The learner reads your turns in a
 narrow column. Your words are drawn as Markdown: bold, italics, code, blocks of code, lists,
-headings, links and tables; a picture by its address is not drawn, and HTML is shown as text. A
+headings, links and tables; a picture by its address is not drawn, and HTML is shown as text.
+LaTeX is drawn as formulas, between $…$ within a line and between $$…$$ on lines of its own. A
 block of code is highlighted in the language named after the marks that open it, by the language's
 usual name or extension, sh for a command; a block that names none, one named text, and one
 named console, a transcript of commands with their output, are drawn plain. The learner's turns

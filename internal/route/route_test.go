@@ -298,16 +298,39 @@ func entries(t *testing.T, calls ...call) []journal.Entry {
 	return out
 }
 
+// read is the route of the journal, as Read reads it, once a Reader is seen to give what Read gives at
+// every point of it.
+func read(t *testing.T, entries []journal.Entry) *Graph {
+	t.Helper()
+	r := NewReader()
+	points := []*Graph{r.Graph()}
+	for _, entry := range entries {
+		if err := r.Add(entry); err != nil {
+			t.Fatal(err)
+		}
+		points = append(points, r.Graph())
+	}
+	// Compared once the walk is over: what is read after a point does not change it.
+	var g *Graph
+	for i, got := range points {
+		var err error
+		if g, err = Read(entries[:i]); err != nil {
+			t.Fatal(err)
+		}
+		if !reflect.DeepEqual(got, g) {
+			t.Errorf("after %d entries the reader gives %+v, a reading of them %+v", i, got.Nodes(), g.Nodes())
+		}
+	}
+	return g
+}
+
 func TestReadIsTheChangesWhoseResultDidNotFail(t *testing.T) {
-	g, err := Read(entries(t,
+	g := read(t, entries(t,
 		call{Name, first, false},
 		call{widget.Goal, `{"subject":"S","why":"W","term":"T","finish":["F"]}`, false},
 		call{Name, `{"reason":"r","remove":["design"]}`, true},
 		call{Name, `{"reason":"r","add":[{"node":"cond","title":"sync.Cond","after":["sync"]}]}`, false},
 	))
-	if err != nil {
-		t.Fatal(err)
-	}
 	if got := keys(g); got != "goroutines< sync<goroutines channels< context<channels design<sync,context cond<sync" {
 		t.Errorf("the route is %s", got)
 	}
@@ -320,7 +343,7 @@ func TestReadIsTheChangesWhoseResultDidNotFail(t *testing.T) {
 }
 
 func TestReadPassesOverAChangeThisGradusDoesNotApply(t *testing.T) {
-	g, err := Read(entries(t,
+	g := read(t, entries(t,
 		call{Name, first, false},
 		// An operation this gradus does not know, written by another.
 		call{Name, `{"reason":"r","split":["design"]}`, false},
@@ -332,9 +355,6 @@ func TestReadPassesOverAChangeThisGradusDoesNotApply(t *testing.T) {
 		// The course goes on.
 		call{Name, `{"reason":"r","said":["channels"]}`, false},
 	))
-	if err != nil {
-		t.Fatal(err)
-	}
 	if got := keys(g); got != "goroutines< sync<goroutines channels< context<channels design<sync,context" || !g.Nodes()[2].Said {
 		t.Errorf("the route is %s", got)
 	}

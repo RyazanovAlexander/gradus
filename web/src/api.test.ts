@@ -7,6 +7,7 @@ import {
     askLesson,
     buildEnvironment,
     ChoiceRefused,
+    CourseElsewhere,
     CourseNotFound,
     checkLesson,
     confirmDraft,
@@ -309,6 +310,14 @@ describe('sendMessage', () => {
         });
     });
 
+    it('says that another gradus is using the course, apart from the tutor still answering', async () => {
+        answer(409, { error: 'another gradus', why: 'elsewhere' });
+        const refused = sendMessage('x', 'Go');
+        await expect(refused).rejects.toBeInstanceOf(CourseElsewhere);
+        await expect(refused).rejects.not.toBeInstanceOf(TutorBusy);
+        await expect(refused).rejects.toMatchObject({ status: 409, message: 'another gradus', why: '' });
+    });
+
     it('says that the tutor is still answering, apart from other refusals', async () => {
         answer(409, { error: 'the tutor is still answering' });
         const busy = sendMessage('x', 'Go');
@@ -494,6 +503,8 @@ describe('deleteCourse', () => {
             status: 500,
             message: 'erase the course folder: permission denied',
         });
+        answer(409, { error: 'another gradus', why: 'elsewhere' });
+        await expect(deleteCourse('x')).rejects.toBeInstanceOf(CourseElsewhere);
         answer(503, 'not JSON');
         await expect(deleteCourse('x')).rejects.toMatchObject({ status: 503, message: 'the server answered 503' });
     });
@@ -576,6 +587,11 @@ describe('startIDE, buildEnvironment and runExample', () => {
             };
             answer(409, notBuilt);
             await expect(act()).resolves.toEqual({ status: 409, state: notBuilt });
+            // Another in Docker's place: which.
+            for (const cause of ['podman', 'rootless']) {
+                answer(409, { state: 'unsupported', cause });
+                await expect(act()).resolves.toEqual({ status: 409, state: { state: 'unsupported', cause } });
+            }
             // No image to start a container from, or Docker missing: the state of the image.
             answer(409, { state: 'no-docker', error: 'Cannot connect to the Docker daemon' });
             await expect(act()).resolves.toEqual({
@@ -604,6 +620,10 @@ describe('startIDE, buildEnvironment and runExample', () => {
             { state: 'not-built', widen: ['PERFMON'] },
             { state: 'crashed', exitCode: '137' },
             { state: 'crashed', error: [] },
+            { state: 'crashed', cause: 'network' },
+            { state: 'unsupported', cause: 'containerd' },
+            { state: 'no-limits', lacks: 'memory' },
+            { state: 'no-limits', lacks: ['cpu'] },
             { state: 'running', address: 1 },
             { state: 'built', example: null },
             { state: 'built', example: { state: 'built' } },
@@ -771,6 +791,12 @@ describe('getKit', () => {
         await expect(getKit('go')).resolves.toEqual({ ...kit, widen: ['namespaces', 'tun', 'aslr', 'perf'] });
     });
 
+    it('reads a command that says it only reads', async () => {
+        const commands = [{ run: ['excalidraw-outline'], flags: [], paths: true, reads: true }];
+        answer(200, { ...kit, commands });
+        await expect(getKit('go')).resolves.toEqual({ ...kit, commands });
+    });
+
     it('reads the kit by its id', async () => {
         const fetch = answer(200, kit);
         await expect(getKit('go')).resolves.toEqual(kit);
@@ -812,6 +838,7 @@ describe('getKit', () => {
             { ...kit, commands: [{ run: 'go test', flags: [], paths: true }] },
             { ...kit, commands: [{ run: ['go'], flags: [1], paths: true }] },
             { ...kit, commands: [{ run: ['go'], flags: [], paths: 'yes' }] },
+            { ...kit, commands: [{ run: ['go'], flags: [], paths: true, reads: 'yes' }] },
             { ...kit, limitSeconds: '120' },
             { ...kit, widen: undefined },
             { ...kit, widen: 'namespaces' },

@@ -56,6 +56,9 @@ the courses, the learner's answers, the lesson and its code are made up.
 | `LessonKitLives.dc.html` | 5j · Урок: IDE на прежней версии набора | the same while the container of the version confirmed earlier still runs: a strip over the IDE |
 | `LessonKitFailed.dc.html` | 5k · Урок: свой набор не собрался | the lesson of a course on a kit of the learner's own whose image did not build, in the IDE's place: «Отдать тьютору», «Собрать снова» and «Вернуть прежнюю версию» |
 | `LessonKitFallen.dc.html` | 5l · Урок: контейнер своего набора не запускается | the same with the container of the kit ending as it starts: «Отдать тьютору» and «Перезапустить» |
+| `LessonNoLimits.dc.html` | 5m · Урок: Docker не ограничивает контейнеры | the lesson with a Docker that cannot limit a container's memory and processes, in the IDE's place, and «Проверить снова» |
+| `LessonNoSwapLimit.dc.html` | 5n · Урок: Docker не ограничивает swap | the IDE running on a Docker that cannot limit swap alone: a strip over it |
+| `LessonPodman.dc.html` | 5o · Урок: вместо Docker — Podman | the lesson with Podman in Docker's place, on which gradus starts no container, in the IDE's place |
 | `Waiting.dc.html` | Ожидание тьютора | the six places where the learner waits for the tutor, each with its own motion: the chat's answer, a lesson prepared, a check in the tasks and in the chat's card, a picture drawn, a course deleted |
 | `Kits.dc.html` | Каталог наборов | «Наборы», the page of the kits built into gradus: the filter by their categories and a tile for each kit of `kits/`, which the mockup's runtime gives it, each opening the page of a kit; «Создать набор», which opens the start screen |
 | `KitsOwn.dc.html` | Каталог наборов: свои наборы | the same page with three kits of the learner's own among the others: «Elixir», confirmed, whose example did not pass, «Haskell», which waits for them, and a folder gradus cannot read |
@@ -727,6 +730,11 @@ lines, and the one action. Their words:
   mark in red; «Контейнер курса неожиданно завершился, код выхода 137.»;
   «Код урока цел: сохранённые файлы лежат в папке курса. Правки, не
   сохранённые в открытых вкладках, могли пропасть.»; «Перезапустить».
+  Not drawn: a container that did not start because Docker does not see
+  gradus's temporary folder, as Docker's snap. The same card says so after
+  «Контейнер курса не запустился.», and between Docker's words and those on
+  the code what to do and the command that starts gradus with a temporary
+  folder in the home folder (DECISIONS.md, entry 44).
 
 The buttons lead along the chain, as the boards of the finish lead to each
 other: «Проверить снова» of either board of Docker to the image not built;
@@ -1037,6 +1045,11 @@ own there, and no course is open. From the top:
   block «[ ] — можно не писать», «=… — со значением: -count=1», «пути —
   папки, файлы и пакеты внутри папки, где запущена команда».
 
+A command that only reads (entry 32), which no command of the boards' kits
+is, has «# только читает» after its paths, in the colour of the block's
+comment: `excalidraw-outline [пути…] # только читает` on the page of
+«System Design». The card that confirms a kit writes it so too.
+
 The commands are those of the binary as the boards were drawn: the page
 takes them from `teacher.yaml` (entry 36), and the board follows them by
 hand. The diagram is the kit's description, `kits/go/image/README.ru.html`,
@@ -1279,7 +1292,7 @@ return asked for and the failure given, and its example passed and failed; and a
 deleted. The kits are those of
 [tools/screens/ownkit.mjs](../../tools/screens/ownkit.mjs), which the board follows
 by hand. No departure. It does not take the kit over files never confirmed, whose
-look is the new version's, nor the skeleton, a moment between two events of a stream, nor
+look is the new version's, nor
 an example past its limit, for which it would wait the two minutes of the kit.
 
 ### «Наборы» with the learner's own — `KitsOwn.dc.html`
@@ -1302,7 +1315,7 @@ gradus cannot read. With no kit of the learner's own «Наборы» is `Kits.d
   too, chosen over the accent, which is of what the learner is asked for. One that cannot be read has, in the place of its picture,
   a folder with a cross and `kits/` with the folder's name, no category, and
   «gradus не может прочитать этот набор. Причина — на его странице.»: the reason
-  is long, and in English.
+  is long, and in English but for a fault of the YAML.
 - **The filter** has «Пользовательские», with the same figure, right after «Все»,
   only where there are such kits. «Все» and the categories count them too, and a
   category only they name has its button. Pressed, the figure takes the colour of
@@ -1334,6 +1347,51 @@ The comparison of the screens: all the kits, and the learner's own alone, their
 button pressed. The kits are those of
 [tools/screens/ownkit.mjs](../../tools/screens/ownkit.mjs), which the board
 follows by hand. No departure.
+
+### The lesson on a Docker that does not hold the limits — `LessonNoLimits.dc.html`, `LessonNoSwapLimit.dc.html`
+
+Drawn on 2026-12-23 by entry 44 of [docs/DECISIONS.md](../../docs/DECISIONS.md),
+"Decided in the task of the limits that hold", by the agent, in the look of the
+boards beside them; they are of this folder, not of the owner's canvas. All but
+the main area is the boards' of the lesson with the IDE.
+
+- **`LessonNoLimits.dc.html`**, the card of `LessonNoDocker.dc.html` in other
+  words: «Docker не ограничивает контейнеры»; «Docker на этой машине не может
+  ограничить ни память контейнера, ни число процессов в нём. Без этих пределов
+  программа урока, вышедшая из-под контроля, заняла бы всю машину, поэтому gradus
+  не запускает контейнер курса.»; «Пределы Docker ставит через cgroup, и
+  контроллеры memory и pids ему здесь недоступны. Строки о cgroup и
+  предупреждения покажет команда в терминале:», `docker info`; «Проверить
+  снова»; «Чат с тьютором работает и без IDE.»
+- **`LessonNoSwapLimit.dc.html`**, the strip of `LessonKitLives.dc.html` with no
+  link: «Docker на этой машине не ограничивает swap: программа, которой не
+  хватит памяти контейнера, займёт его и может замедлить всю машину.»
+
+**What no board draws**: a Docker that lacks one of the two limits, whose card
+names that one alone; both strips, of the kit and of swap, one under the other;
+and a kit with no web interface, whose container runs with no word of swap on the
+page.
+
+### The lesson on Podman, and on a rootless Docker — `LessonPodman.dc.html`
+
+Drawn on 2026-12-23 by entry 35 of [docs/DECISIONS.md](../../docs/DECISIONS.md),
+"Decided in the task of Podman", by the agent; it is of this folder, not of the
+owner's canvas. It is `LessonNoDocker.dc.html` in other words: «Вместо Docker
+здесь Podman»; «За командой docker на этой машине стоит Podman. IDE урока и
+проверки тьютора работают в контейнере курса, а gradus запускает его только в
+Docker.»; «Установите Docker и запустите его службу. Что стоит за командой
+docker, покажет она сама:», `docker version`; «Проверить снова»; «Чат с тьютором
+работает и без IDE.»
+
+**What no board draws**, in words: the same card on a rootless Docker. «Docker
+работает без прав root»; «Docker на этой машине запущен без прав root
+(rootless). Программы контейнера получают в нём номер другого пользователя и не
+могут записать файлы в папку курса, поэтому gradus не запускает контейнер
+курса.»; «Запустите службу обычного Docker и переключитесь на неё командой ниже.
+Если Docker выбран переменной DOCKER_HOST, уберите её и снова запустите
+gradus.», `docker context use default`. And both on the page of a kit of the
+learner's own and on its card in the chat, before a build: the text, what to do,
+the command and «Проверить снова», with no heading.
 
 ### The lesson on a kit gradus may not use now — `LessonKitWaits.dc.html`, `LessonKitLives.dc.html`
 
@@ -1463,8 +1521,9 @@ chosen by the agent from drawings of each state in both themes. The learner dele
 of their own by the menu a course has ("«Мои курсы», with courses"), and a dialog of the same
 look asks first. A kit of gradus has no menu.
 
-- **On the tile** the button «…» stands in the upper right corner of the picture, 8 px from its
-  edges, the mark «Пользовательский» at the left. It is no part of the link the tile is. The
+- **On the tile** the button «…» stands under the picture, at the right end of the line of the
+  categories, which ends before it, 8 px from the edge of the tile (until 2026-12-23 in the upper right
+  corner of the picture, which it hid). It is no part of the link the tile is. The
   menu opens under it, at its right edge, over the tiles below. **On the page** it stands at
   the right end of the line of the name. Every kit of the learner's own has it: one that waits,
   one gradus cannot read, one whose image did not build.
@@ -1594,9 +1653,37 @@ deletion is named «Удаляется…», and a status of the dialog says it 
 less motion asked by the system nothing moves: the dots, the bar, the ring
 and the skeleton stand, and the sketch is drawn whole. The board draws the
 dark theme; the light one takes its colours from `web/src/theme.css`, the
-shine there white on the light ground. The comparison of the screens does
-not take the board: it is no screen, and the places are moments between
-two events of a stream (run/DEBT.md).
+shine there white on the light ground.
+
+The comparison of the screens takes each place alone, as the piece of a
+screen the board draws it in, marked there by `data-place`, with no motion,
+in a course whose tutor is held at that moment, and with no departure; the
+skeleton of a kit's card it takes from `ChatKit.dc.html`, at both widths. For
+that the board was drawn anew on 2026-12-23, by gradus as it is: around the
+motion, which stayed as the owner chose it, the pieces had been drawn by hand
+at the width of a third of the board, and the screens had gone on since. What
+changed on it, each as gradus draws it:
+
+- **every piece** at the width it has on its screen: the chat 820 px, its turn
+  and its card 772 px, the lesson's area 480 px and the panel of the tasks
+  419 px, as in a window of 900 px, the dialog 520 px; two columns, not three,
+  and the board is 1322 px high;
+- **the answer in the chat**: the chat's own margins, 32 px over the message;
+- **the lesson**: the block of code of its skeleton 96 px high, not 72 px;
+- **the picture**: 10 px under the words over it, not 14 px; the code in them
+  with 5 px at its sides, not 6 px;
+- **the check in the tasks**: the whole panel — the mark and the title of the
+  lesson, «Об уроке» with its task, and «Ещё 1 задача» after the current one,
+  which the board left out —; the words of the tasks 15 px, not 14 px, those of
+  the one done muted; its mark with its tick, and the number of the current one
+  in an amber ring of 22 px, not a grey one of 20 px; a line over the actions,
+  8 px from them to the bar, not 12 px; «Пропустить» in the weight of the
+  buttons, 500;
+- **the check in the chat**: the card with its edge, its title 17 px, not
+  18 px, and the theory, the task and its steps, which the board left out;
+- **the deletion**: the dialog's title 24 px, not 20 px, the cross that closes
+  it, 22 px between its parts, not 16 px, and 10 px between its buttons, not
+  12 px.
 
 ### The look
 
@@ -1992,9 +2079,9 @@ entry 7 holds.
       does while there is no container — no Docker, no image, a build
       running —, since the model's commands run in it: the boards of the
       states draw it as it is, and decide nothing of it. Both are in
-      [docs/DESIGN.md](../../docs/DESIGN.md), "Open questions", 7; Podman, Docker
-      Desktop on macOS and Windows, which a row of
-      [run/DEBT.md](../../run/DEBT.md) holds.
+      [docs/DESIGN.md](../../docs/DESIGN.md), "Open questions", 7; and Docker
+      Desktop on macOS and Windows, a risk entry 35 accepts. Podman it refuses
+      since 2026-12-23: `LessonPodman.dc.html`.
 11. **A card's second line** in «Мои курсы» is the current topic. The sample
     the owner showed had the time of the last change.
     - Decided on 2026-12-08, entry 26: until the lesson gives the current

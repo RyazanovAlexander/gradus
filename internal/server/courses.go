@@ -17,6 +17,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/finish"
 	"github.com/RyazanovAlexander/gradus/internal/journal"
 	"github.com/RyazanovAlexander/gradus/internal/lesson"
+	"github.com/RyazanovAlexander/gradus/internal/token"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
@@ -30,7 +31,7 @@ const maxBody = 8 * max(course.MaxRequest, course.MaxMessage)
 // of a kit the tutor shows and to confirm it, to give the tutor a failure of a kit, to ask for the next lesson and to watch what happens in it, the state of its IDE among it, its step named in the language of the interface, lang; the page of the
 // list of courses at /courses; and, by routeCourse, the course's route, the files of its open
 // lesson and its three pages.
-func routeCourses(mux *http.ServeMux, page page, tu *tutor.Tutor, ide IDE, env Environment, lang func() string) {
+func routeCourses(mux *http.ServeMux, page page, tu *tutor.Tutor, ide IDE, env Environment, key token.Token, lang func() string) {
 	mux.HandleFunc("GET /api/courses", func(w http.ResponseWriter, r *http.Request) {
 		got, err := tu.Store().List()
 		if err != nil {
@@ -84,7 +85,7 @@ func routeCourses(mux *http.ServeMux, page page, tu *tutor.Tutor, ide IDE, env E
 		actOnLesson(w, r, tu.Skip)
 	})
 	mux.HandleFunc("GET /api/courses/{id}/events", func(w http.ResponseWriter, r *http.Request) {
-		streamEvents(w, r, tu, ide, env, lang)
+		streamEvents(w, r, tu, ide, env, key, lang)
 	})
 	mux.HandleFunc("DELETE /api/courses/{id}", func(w http.ResponseWriter, r *http.Request) {
 		deleteCourse(w, r, tu, ide)
@@ -280,7 +281,8 @@ const deleteTimeout = 30 * time.Second
 
 // deleteCourse deletes the course (DECISIONS.md, entry 37) — the button of the dialog that deletes
 // it —: the call of the model under way interrupted, the course's container removed and its folder
-// erased whole, and answers 204. A course that is not there is 404, and once gradus stops, 503. The
+// erased whole, and answers 204. A course that is not there is 404, one another gradus has taken 409, and
+// once gradus stops, 503. The
 // request has no body: a page of another site cannot send DELETE without a preflight this server
 // never allows, and CrossOriginProtection refuses what a browser marks as another site's besides.
 func deleteCourse(w http.ResponseWriter, r *http.Request, tu *tutor.Tutor, ide IDE) {
@@ -323,7 +325,7 @@ func readJSON(w http.ResponseWriter, r *http.Request, value any, shape string, t
 }
 
 // refusals are the refusals, 409, that the answer names by a word, `why`, so that the screen says which it
-// is: of a confirmation of the finish (DECISIONS.md, entry 34) — a later proposal replaced it, it is
+// is: of any action in a course another gradus has taken (entry 30), of a confirmation of the finish (DECISIONS.md, entry 34) — a later proposal replaced it, it is
 // confirmed already, from another page, say, or a later goal was confirmed after it —, and of a kit by its
 // card (entry 45), where a later card replaced it, or it is confirmed already, and of a failure of a kit
 // given to the tutor (giveFailure).
@@ -331,6 +333,7 @@ var refusals = []struct {
 	err error
 	why string
 }{
+	{course.ErrElsewhere, "elsewhere"},
 	{finish.ErrNotLatest, "replaced"},
 	{finish.ErrConfirmed, "confirmed"},
 	{finish.ErrBeforeGoal, "before-goal"},

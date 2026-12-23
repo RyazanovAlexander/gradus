@@ -51,11 +51,11 @@ func (m *Manager) RemoveKit(ctx context.Context, id string) error {
 		}
 		c.leaving = b
 		b.stopping = true
-		created := b.created
+		named := b.named
 		m.running.Add(1)
 		go func() {
 			defer m.running.Done()
-			if created {
+			if named {
 				_ = m.docker(m.ctx, saves+docker.Timeout, "stop", "-t", strconv.Itoa(int(saves.Seconds())), b.name)
 			}
 			m.stop(c, b)

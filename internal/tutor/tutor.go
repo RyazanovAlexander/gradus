@@ -117,8 +117,13 @@ type room struct {
 	// call runs.
 	cancel context.CancelFunc
 	done   chan struct{}
-	// deleted is set once the course's deletion has begun: nothing is written into it after.
-	deleted bool
+	// deleted is set while the course is being deleted: nothing is written into it. deletions is how many
+	// deletions of it have begun and not given it back; one that erased some of it never does.
+	deleted   bool
+	deletions int
+	// cut is the end of the call a deletion interrupted, nil if none did: it is written if the course is
+	// given back.
+	cut *interrupted
 }
 
 // New is the tutor of the courses of the store, calling the model through the provider; a course
@@ -212,7 +217,8 @@ func (t *Tutor) Create(request string) (course.Course, error) {
 
 // Send writes the learner's message into the course's journal and calls the model on it. The
 // message is trimmed, and refused as course.CheckMessage says; it is refused with ErrBusy while a
-// call of the course runs, and then not written. Once the message is written, it is returned: a
+// call of the course runs, and with course.ErrElsewhere in a course another gradus has taken, as every
+// action of the learner's in a course is, and then not written. Once the message is written, it is returned: a
 // call that could not be started is said on the log, and the next message calls the model.
 func (t *Tutor) Send(id, text string) (journal.Entry, error) {
 	text, err := course.CheckMessage(text)
@@ -232,6 +238,9 @@ func (t *Tutor) Send(id, text string) (journal.Entry, error) {
 		return journal.Entry{}, ErrBusy
 	}
 	if err := t.open(); err != nil {
+		return journal.Entry{}, err
+	}
+	if err := t.take(id, r); err != nil {
 		return journal.Entry{}, err
 	}
 	entry, err := t.append(id, r, journal.Learner, course.TypeMessage, course.Message{Text: text})
@@ -529,6 +538,10 @@ func (t *Tutor) record(id string, calls bool, entryOf func([]journal.Entry, *wid
 	if err := t.open(); err != nil {
 		return journal.Entry{}, err
 	}
+	// Taken before it is read: what another gradus wrote is in what the action is checked against.
+	if err := t.take(id, r); err != nil {
+		return journal.Entry{}, err
+	}
 	entries, err := t.store.Entries(id)
 	if err != nil {
 		return journal.Entry{}, err
@@ -576,6 +589,47 @@ func (t *Tutor) startOrSay(id string, r *room, cause int64) {
 		}
 		r.send(Call{})
 	}
+}
+
+// Take takes the course with the id for this gradus, as the learner's actions in it do (course.Store.Take):
+// for what acts in the course and writes nothing into its journal, as the start of its container. A course
+// another gradus has is course.ErrElsewhere.
+func (t *Tutor) Take(id string) error {
+	if !t.store.Has(id) {
+		return course.ErrNotFound
+	}
+	r := t.room(id)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.deleted {
+		return course.ErrNotFound
+	}
+	return t.take(id, r)
+}
+
+// take takes the course for this gradus, unless it has it, and gives its watchers what another gradus
+// wrote into it since they came, and the containers its kit, which may be another by now; r's lock is held.
+func (t *Tutor) take(id string, r *room) error {
+	taken, err := t.store.Take(id)
+	if err != nil || !taken {
+		return err
+	}
+	entries, err := t.store.Entries(id)
+	if err != nil {
+		// What reads the journal next says why; the watchers come again for what they missed.
+		for w := range r.watchers {
+			r.drop(w)
+		}
+		return nil
+	}
+	for w := range r.watchers {
+		r.catchUp(w, entries)
+	}
+	if widgets, err := widget.Read(entries); err == nil && t.containers != nil {
+		kit, _ := widgets.Kit()
+		t.containers.Rekit(id, kit)
+	}
+	return nil
 }
 
 // open says whether a call may still be started.
@@ -634,6 +688,7 @@ func (t *Tutor) run(ctx context.Context, id string, r *room, call int64, p provi
 	defer t.calls.Done()
 	c := &running{tutor: t, ctx: ctx, provider: p, id: id, room: r, call: call}
 	err := c.do()
+	c.cut = err != nil && ctx.Err() != nil
 	if err == nil {
 		err = c.lost
 	}
@@ -666,6 +721,9 @@ type running struct {
 	usage *provider.Usage
 	// drafted says that the call wrote a draft of a kit, which stays whatever the call ends with.
 	drafted bool
+	// dropped says that the provider said something once the course's deletion had begun, which is not
+	// written; cut that the call was still running when the deletion interrupted it.
+	dropped, cut bool
 }
 
 // used is a call of a tool: the seq of its entry, and the tool's name.
@@ -708,6 +766,7 @@ func (c *running) take(event provider.Event) {
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		if r.deleted {
+			c.dropped = true
 			return
 		}
 		r.partial.WriteString(e.Text)
@@ -716,6 +775,7 @@ func (c *running) take(event provider.Event) {
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		if r.deleted {
+			c.dropped = true
 			return
 		}
 		r.partial.Reset()
@@ -731,6 +791,7 @@ func (c *running) take(event provider.Event) {
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		if r.deleted {
+			c.dropped = true
 			return
 		}
 		if c.lost != nil {
@@ -749,6 +810,7 @@ func (c *running) take(event provider.Event) {
 		r.mu.Lock()
 		defer r.mu.Unlock()
 		if r.deleted {
+			c.dropped = true
 			return
 		}
 		if c.lost != nil {
@@ -798,29 +860,42 @@ func (t *Tutor) share(q provider.Quota) {
 }
 
 // end writes how the call ended, frees the course for the next one, and says on the log what the
-// learner can do about a call that did not answer. A call the course's deletion interrupted ends
-// with nothing written and nothing said: its course is being erased.
+// learner can do about a call that did not answer. Of a call the course's deletion interrupted
+// nothing is written and nothing said, since its course is being erased: its end is kept, in case the
+// course is given back — its own, if it had come to it before the deletion.
 func (c *running) end(err error) {
 	t, r := c.tutor, c.room
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	partial := r.partial.String()
 	r.call = 0
 	r.partial.Reset()
 	r.cancel()
 	close(r.done)
 	r.cancel, r.done = nil, nil
+	ended := CallEnded{Call: c.call, Model: c.started.Model, Version: c.started.Version, Outcome: outcomeOf(t.ctx, err), Usage: c.usage}
+	if ended.Outcome != OutcomeAnswered {
+		ended.Detail = err.Error()
+	}
 	if r.deleted {
+		r.cut = &interrupted{ended: ended, drafted: c.drafted}
+		if c.cut || c.dropped {
+			r.cut.partial, r.cut.ended.Outcome = partial, OutcomeInterrupted
+		}
 		r.send(Call{})
 		return
 	}
-	outcome := outcomeOf(t.ctx, err)
-	ended := CallEnded{Call: c.call, Model: c.started.Model, Version: c.started.Version, Outcome: outcome, Usage: c.usage}
-	if outcome != OutcomeAnswered {
-		ended.Detail = err.Error()
-		t.logf("gradus: the call of the model in the course %s: %s — %s", c.id, ended.Detail, outcome.advice(c.drafted))
+	t.ended(c.id, r, ended, c.drafted)
+}
+
+// ended writes the end of a call into the course's journal, and says on the log what the learner can do
+// about one that did not answer; drafted says that it wrote a draft of a kit. r's lock is held.
+func (t *Tutor) ended(id string, r *room, ended CallEnded, drafted bool) {
+	if ended.Outcome != OutcomeAnswered {
+		t.logf("gradus: the call of the model in the course %s: %s — %s", id, ended.Detail, ended.Outcome.advice(drafted))
 	}
-	if _, err := t.append(c.id, r, journal.Gradus, TypeCallEnded, ended); err != nil {
-		t.logf("gradus: the end of the call in the course %s is not in its journal: %v", c.id, err)
+	if _, err := t.append(id, r, journal.Gradus, TypeCallEnded, ended); err != nil {
+		t.logf("gradus: the end of the call in the course %s is not in its journal: %v", id, err)
 		// No entry tells the watchers that the call ended: they are told so.
 		r.send(Call{})
 	}

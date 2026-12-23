@@ -5,7 +5,7 @@
 // the kit's own file and which names the kit, the kit's name its text, its categories, and what it is
 // for, with no name over it —, the whole tile a link to the kit's page. A kit of the learner's own has a
 // mark that says so, and a line when it waits to be confirmed, cannot be read or, confirmed, did not pass its
-// own example, and beside the link the menu «…» that deletes it (KitDeletion.tsx); the words of it are drawn
+// own example, and beside the link, under the picture, the menu «…» that deletes it (KitDeletion.tsx); the words of it are drawn
 // as text alone. The address names what is shown, so that the browser's back from a kit returns to it. The page only shows the kits: it creates no course and chooses no kit, which the model chooses; the
 // action that creates a kit opens the start screen with the beginning of a request, since a kit is
 // written in the chat of a course.
@@ -211,7 +211,7 @@ function Tile({ kit }: { kit: KitTile }) {
                     </span>
                 )}
             </div>
-            <div className="kits-tile-text">
+            <div className={isOwn(kit) ? 'kits-tile-text kits-tile-by-menu' : 'kits-tile-text'}>
                 {kit.categories.length > 0 && (
                     <div className="kits-tile-categories">
                         {kit.categories.map((category) => (

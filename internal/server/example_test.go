@@ -115,12 +115,12 @@ func TestTheTileSaysHowTheExampleEnded(t *testing.T) {
 func TestTheContainerOfAnExampleIsNoCourse(t *testing.T) {
 	o := withOwnKit(t)
 	const id = "kit-example-own-haskell-0123abcd"
-	for _, path := range []string{"/courses/" + id, "/api/courses/" + id, "/api/courses/" + id + "/ide", "/ide/" + id + "/"} {
+	for _, path := range []string{"/courses/" + id, "/api/courses/" + id, "/api/courses/" + id + "/ide", bridged(id)} {
 		if response := getFrom(t, o.handler, http.MethodGet, testHost, path); response.StatusCode < http.StatusBadRequest {
 			t.Errorf("%s is %d", path, response.StatusCode)
 		}
 	}
-	if response := getFrom(t, o.handler, http.MethodGet, id+".localhost:8158", "/ide/"+id+"/"); response.StatusCode < http.StatusBadRequest {
+	if response := getFrom(t, o.handler, http.MethodGet, id+".localhost:8158", bridged(id)); response.StatusCode < http.StatusBadRequest {
 		t.Errorf("the IDE of the container is %d", response.StatusCode)
 	}
 }

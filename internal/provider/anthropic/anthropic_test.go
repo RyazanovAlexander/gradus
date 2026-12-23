@@ -109,7 +109,7 @@ func TestAnAnswerIsStreamed(t *testing.T) {
 	// The system prompt and the last message, which ends with today's date, are marked for the cache.
 	body := decoded(t, messagesRequest{
 		Model:     "claude-opus-5-5",
-		MaxTokens: 16000,
+		MaxTokens: 64000,
 		System:    []textBlock{{Type: "text", Text: "You are the tutor.\n\nEach message of the learner opens with a line of the time it was written. A text that opens with a line [gradus] is not the learner's but gradus's, the program that runs you: what it says of the course as it stands.", Cache: marked}},
 		Messages: []message{{Role: "user", Content: []any{textBlock{
 			Type:  "text",
@@ -135,8 +135,8 @@ func TestALocalRuntimeIsCalledWithNoKey(t *testing.T) {
 	if _, ok := r.header["X-Api-Key"]; ok || r.path != "/v1/messages" {
 		t.Errorf("with no key the request is %s with %v", r.path, r.header)
 	}
-	// A runtime is sent its system prompt as a text, and no mark of the cache.
-	if r.body.System != api.System(request) || !reflect.DeepEqual(r.body.Messages, []message{{Role: "user", Content: "2026-12-08 15:30 +00:00\nGo\n\n2026-12-08 15:31 +00:00\nАу?\n\n[gradus]\n2026-12-08 15:32 +00:00\nToday is Tuesday, 2026-12-08."}}) {
+	// A runtime is sent its system prompt as a text, no mark of the cache, and a lower limit of an answer.
+	if r.body.MaxTokens != 16000 || r.body.System != api.System(request) || !reflect.DeepEqual(r.body.Messages, []message{{Role: "user", Content: "2026-12-08 15:30 +00:00\nGo\n\n2026-12-08 15:31 +00:00\nАу?\n\n[gradus]\n2026-12-08 15:32 +00:00\nToday is Tuesday, 2026-12-08."}}) {
 		t.Errorf("a runtime is sent %+v", r.body)
 	}
 }
@@ -370,17 +370,17 @@ func TestAMarkGoesOnTheLastBlockThatTakesOne(t *testing.T) {
 	}
 }
 
-// asAnthropic is the adapter as it is to Anthropic's own API, with the marks of the cache, though
-// its base URL is a test's server.
+// asAnthropic is the adapter as it is to Anthropic's own API, with the marks of the cache and its limit of
+// an answer, though its base URL is a test's server.
 func asAnthropic(a *API) *API {
-	a.cached = true
+	a.own = true
 	return a
 }
 
-func TestOnlyAnthropicsOwnAPIIsSentTheMarksOfTheCache(t *testing.T) {
+func TestOnlyAnthropicsOwnAPIIsToldApart(t *testing.T) {
 	for base, want := range map[string]bool{"": true, DefaultBaseURL: true, DefaultBaseURL + "/": true, "http://localhost:11434": false} {
-		if got := New(Config{BaseURL: base}).cached; got != want {
-			t.Errorf("the base URL %q marks the cache: %v", base, got)
+		if got := New(Config{BaseURL: base}).own; got != want {
+			t.Errorf("the base URL %q is taken for Anthropic's own: %v", base, got)
 		}
 	}
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/course"
 	"github.com/RyazanovAlexander/gradus/internal/image"
 	"github.com/RyazanovAlexander/gradus/internal/kittest"
+	"github.com/RyazanovAlexander/gradus/internal/language"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
 	"github.com/RyazanovAlexander/gradus/internal/toolset"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
@@ -41,7 +42,7 @@ func withOwnKit(t *testing.T) *ownKit {
 	o := &ownKit{t: t, folder: filepath.Join(own, "haskell"), marks: filepath.Join(courses, kits.MarksFile), store: course.NewStore(courses), env: testEnv(), ide: testIDE()}
 	o.tu = newTutorOf(t, context.Background(), o.store, &fake.Provider{}, kits.NewRegistry(kittest.Kits(t), own))
 	o.tu.Execute(o.ide, "")
-	o.handler = Handler(o.tu, o.env, o.ide, testSettings())
+	o.handler = signedIn(o.tu, o.env, o.ide, testSettings())
 	return o
 }
 
@@ -265,10 +266,11 @@ func TestACommandRunsInTheKitConfirmedNow(t *testing.T) {
 	o := withOwnKit(t)
 	o.ide.result = container.Result{Output: "ok\n"}
 	id := o.course()
+	keepToken(t, o.store.Dir())
 	srv := httptest.NewServer(o.handler)
 	defer srv.Close()
 	run := func() error {
-		_, err := toolset.Remote(srv.URL, id)(context.Background(), "lesson", []string{"abacus", "count", "."})
+		_, err := toolset.Remote(srv.URL, o.store.Folder(id))(context.Background(), "lesson", []string{"abacus", "count", "."})
 		return err
 	}
 	var state image.State
@@ -324,7 +326,7 @@ func TestTheIDEOfAKitChangedUnderItGoesOn(t *testing.T) {
 func TestAConfirmationReachesThePageOfTheCourse(t *testing.T) {
 	o := withOwnKit(t)
 	id := o.course()
-	states, stop := watchIDE(t.Context(), testHost, o.ide, o.env, id, func() kits.Named {
+	states, stop := watchIDE(t.Context(), "http://x", o.ide, o.env, id, func() kits.Named {
 		named, err := o.tu.Kit(id)
 		if err != nil {
 			t.Error(err)
@@ -362,7 +364,7 @@ func TestTheBuildOfAKitPutBackByHandReachesThePageOfTheCourse(t *testing.T) {
 		t.Fatal(err)
 	}
 	o.change()
-	states, stop := watchIDE(t.Context(), testHost, o.ide, o.env, id, func() kits.Named {
+	states, stop := watchIDE(t.Context(), "http://x", o.ide, o.env, id, func() kits.Named {
 		named, err := o.tu.Kit(id)
 		if err != nil {
 			t.Error(err)
@@ -542,5 +544,38 @@ func TestTheLearnerPutsAnEarlierVersionBack(t *testing.T) {
 	}
 	if putBack(broken.Previous.Hash, broken.Hash, http.StatusOK, &state); state.State != image.Built || o.shown().Standing != kits.Ready {
 		t.Errorf("put back over it, the state is %+v and the kit %s", state, o.shown().Standing)
+	}
+}
+
+// A fault of the YAML of a kit's file is said in the language of the interface, with its line and with no
+// word of Go's; a fault of another kind stays in English.
+func TestAFaultOfAKitsYAMLIsSaidInTheLanguageOfTheInterface(t *testing.T) {
+	o := withOwnKit(t)
+	at := filepath.Join(o.folder, "kit.yaml")
+	content, err := os.ReadFile(at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const blank = "kit.yaml: the field name is missing or empty"
+	for kit, want := range map[string]map[string]string{
+		"colour: red\n" + string(content): {
+			language.English: "kit.yaml: line 1: there is no field colour here",
+			language.Russian: "kit.yaml: строка 1: поля colour здесь не бывает",
+		},
+		"id: haskell\n": {language.English: blank, language.Russian: blank},
+	} {
+		if err := os.WriteFile(at, []byte(kit), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		for lang, why := range want {
+			set := testSettings()
+			if lang == language.Russian {
+				set = inRussian()
+			}
+			o.handler = signedIn(o.tu, o.env, o.ide, set)
+			if shown := o.shown(); shown.Standing != kits.Unreadable || shown.Error != why {
+				t.Errorf("in %s the learner is shown %s, %q, want %q", lang, shown.Standing, shown.Error, why)
+			}
+		}
 	}
 }

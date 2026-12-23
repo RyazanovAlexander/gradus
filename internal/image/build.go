@@ -25,6 +25,9 @@ const (
 	NoDocker = string(docker.NoDocker)
 	// NoAccess: the daemon refuses the learner's user, who is not in Docker's group.
 	NoAccess = string(docker.NoAccess)
+	// Unsupported: what answers is Podman, or a rootless Docker, on which gradus runs no container; Cause
+	// says which.
+	Unsupported = string(docker.Unsupported)
 	// NotBuilt: Docker answers, and the image of these files for this uid is not there.
 	NotBuilt = "not-built"
 	// Building: the build runs, with its step and its output.
@@ -55,9 +58,17 @@ type State struct {
 	ExitCode *int `json:"exitCode,omitempty"`
 	// Error says what failed: the error of the build, what docker said, or why there is no build.
 	Error string `json:"error,omitempty"`
+	// Cause names why a container of a course did not start, where gradus knows it and the screen says it
+	// in the learner's language: container.CauseProfile, with what docker said in Output; or why it starts none
+	// on what answers in Docker's place, docker.CausePodman and docker.CauseRootless. Of any other Error alone
+	// says it.
+	Cause string `json:"cause,omitempty"`
 	// Ran says of a container of a course that ended by itself that its web interface had answered: it
 	// started, and fell later. Of a kit with no web interface nobody knows, and nothing is said.
 	Ran bool `json:"ran,omitempty"`
+	// Lacks are the limits Docker on this machine cannot hold for a container of a course: memory and
+	// pids, for which none was started, or swap, without which one starts and runs (DECISIONS.md, entry 44).
+	Lacks []string `json:"lacks,omitempty"`
 }
 
 // Step is a step of the build: the k-th of N, by its name — the mark the kit's Dockerfile gives it,
@@ -101,6 +112,12 @@ type Config struct {
 	// and answers whether the images of the kit's other versions may go: kits.Registry.Built, which
 	// keeps the image of a version the learner may put back. nil for always.
 	Built func(kits.Kit) bool
+	// Retired are the ids of the kits the binary once had, kits.Retired: what Docker holds of them leaves it
+	// once a build ends well.
+	Retired []string
+	// Lost says why a kit of the learner's own, given by its ID and Home, has no folder, "" for one that
+	// has: kits.Registry.Lost. nil for no such kits.
+	Lost func(kits.Kit) string
 	// Gone says that the kit, one of the learner's own, is there no more, deleted since the caller took
 	// it: nothing of it is built. nil for never.
 	Gone func(kits.Kit) bool
@@ -132,6 +149,8 @@ type Builder struct {
 	gone func(kits.Kit) bool
 	// ready is Builders.Ready's, of a kit just built; nil for a builder with no other beside it.
 	ready func(kit kits.Kit, anew bool) func()
+	// tidy is Builders.tidy; nil for a builder with no other beside it.
+	tidy func(ctx context.Context)
 	// logf is gradus's log, where the builder says what it removed of earlier versions.
 	logf func(format string, args ...any)
 
@@ -303,11 +322,12 @@ func (b *Builder) running() (State, bool) {
 }
 
 // docker probes Docker and looks for the image: the state if it is not one to build in — Docker
-// missing or refusing, the image there —, and false; or true, Docker ready and no image.
+// missing or refusing, Podman in its place, the image there —, and false; or true, Docker ready and no
+// image. Whether Docker is rootless is asked before a build alone: with the image there, the start of a container asks it.
 func (b *Builder) docker(ctx context.Context) (State, bool) {
 	probe := b.cli.Probe(ctx)
 	if probe.Status != docker.OK {
-		return State{State: string(probe.Status), Image: b.tag, Error: probe.Detail}, false
+		return State{State: string(probe.Status), Image: b.tag, Error: probe.Detail, Cause: probe.Cause}, false
 	}
 	exists, err := b.cli.ImageExists(ctx, b.tag)
 	if err != nil {
@@ -316,11 +336,14 @@ func (b *Builder) docker(ctx context.Context) (State, bool) {
 	if exists {
 		return State{State: Built, Image: b.tag}, false
 	}
+	if b.cli.Rootless(ctx) {
+		return State{State: Unsupported, Image: b.tag, Error: docker.RootlessDetail, Cause: docker.CauseRootless}, false
+	}
 	return State{}, true
 }
 
 // Build starts the build, the learner's explicit action, and gives the state it leaves: building,
-// and the build under way if one was; or, with no build started, Docker missing or refusing, the
+// and the build under way if one was; or, with no build started, Docker missing, refusing or unsupported, the
 // image built already, or no build on this system.
 func (b *Builder) Build(ctx context.Context) State {
 	if b.broken != nil {
@@ -357,7 +380,8 @@ func (b *Builder) Build(ctx context.Context) State {
 // output plain, for the learner's uid, keeping BuildKit's cache — no --no-cache —, so that a build
 // that failed goes on from the step it failed at; and the base as the digest pins it — no --pull. A
 // build that ended with the image in Docker removes what earlier versions left (prune), if they may go,
-// before it is done, so that gradus, stopping, waits for that too.
+// and what the kits that are no more left (Builders.tidy), before it is done, so that gradus, stopping,
+// waits for that too.
 func (b *Builder) run(run *build) {
 	defer close(run.done)
 	defer run.stop()
@@ -408,6 +432,9 @@ func (b *Builder) run(run *build) {
 		then()
 		if alone {
 			b.prune()
+		}
+		if missing == "" && b.tidy != nil {
+			b.tidy(run.ctx)
 		}
 	case b.ctx.Err() != nil:
 		b.end(run, nil, "the build was stopped: gradus stopped")

@@ -115,7 +115,7 @@ func TestACommandPastItsLimit(t *testing.T) {
 // runs.
 func TestACommandWithNoContainerToRunIn(t *testing.T) {
 	m := manager(t, time.Minute)
-	for _, state := range []string{image.NoDocker, image.NoAccess, image.NotBuilt, image.Building, image.Failed} {
+	for _, state := range []string{image.NoDocker, image.NoAccess, image.Unsupported, image.NotBuilt, image.Building, image.Failed} {
 		m.images.set(image.State{State: state, Image: testTag})
 		_, err := m.Exec(context.Background(), testCourse, testKit, t.TempDir(), ".", []string{"go", "vet"}, time.Minute)
 		var notReady *NotReadyError

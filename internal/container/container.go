@@ -1,7 +1,8 @@
 // Package container runs the container of a course (DECISIONS.md, entries 35 and 41): one for each
 // course, from the image of its kit, which package image builds and of which gradus requires
 // nothing; with no network, as the learner's uid, with no capability, no new privileges and a
-// read-only root, a limit of processes and of memory with no swap (entry 44), widened only by what
+// read-only root, a limit of processes and of memory with no swap, which Docker is asked for before the
+// start (daemon.go, entry 44), widened only by what
 // its kit names of gradus's short list — namespaces of the learner's own, the randomization of a
 // process's addresses turned off by itself and the hardware's counters of the container's own
 // processes, by gradus's profile of seccomp, and a TUN device (entry 44) —, its standard input
@@ -21,6 +22,7 @@ import (
 	"encoding/csv"
 	"errors"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"os"
@@ -48,7 +50,19 @@ const (
 	// Crashed: the container ended by itself, or could not be started, with its exit code, the tail of
 	// its log and what failed; it is removed, and a start starts it again.
 	Crashed = "crashed"
+	// NoLimits: the container was not started, since Docker cannot hold the limits image.State.Lacks
+	// names (DECISIONS.md, entry 44); a start asks Docker again.
+	NoLimits = "no-limits"
 )
+
+// CauseProfile is the cause of a crash (image.State.Cause) of a container that did not start because
+// the docker program does not see the file gradus's profile of seccomp is in (DECISIONS.md, entry 44).
+const CauseProfile = "profile"
+
+// over says whether a container of the state is no more, or never was: a start starts it again.
+func over(state string) bool {
+	return state == Crashed || state == NoLimits || state == image.Unsupported
+}
 
 // The labels of a course's container: what it is, the uid of the gradus that started it, its pid,
 // and its course. A gradus that starts removes the containers of the first two, its own uid's,
@@ -86,7 +100,7 @@ var (
 	// removeTimeout is how long a removal of a container is given before docker is interrupted.
 	// A stop removes a running container at once: removeTimeout, and docker.StopDelay at most after
 	// it, within the five seconds gradus waits when it stops. One stopped while `docker run` runs is
-	// removed by its name at once, while `docker run` is interrupted, and again once that has
+	// removed by its labels at once, while `docker run` is interrupted, and again once that has
 	// returned — at its interrupt, or killed at docker.StopDelay —, so that one the daemon created
 	// meanwhile goes too: three seconds and removeTimeout, within the five again, for a docker that
 	// ignores its interrupt.
@@ -139,6 +153,10 @@ type Config struct {
 	// a kit of the learner's own is still the one confirmed; with none, no such kit starts. It is not
 	// asked of a kit of the binary, which has one version.
 	Named func(id string) kits.Named
+	// Take takes the course with the id for this gradus before anything of its container is touched, or
+	// says why it may not: another gradus has it, and the container of its name is that gradus's
+	// (tutor.Tutor.Take). With none, every course is this gradus's. It is asked outside the manager's lock.
+	Take func(id string) error
 	// Grace is how long a course's container stays once no page of the course is open; zero is
 	// DefaultGrace.
 	Grace time.Duration
@@ -157,6 +175,7 @@ type Manager struct {
 	pid    int
 	images Images
 	named  func(id string) kits.Named
+	takes  func(id string) error
 	grace  time.Duration
 	// theme is the theme of the interface in use, nil for the dark.
 	theme func() string
@@ -165,6 +184,9 @@ type Manager struct {
 	// dial opens a connection to code-server in the container, a relay by docker exec; a variable of
 	// the manager, so that a test can dial a server of its own.
 	dial func(ctx context.Context, b *box) (net.Conn, error)
+	// logf is gradus's log, where the manager says once that Docker holds no limit of swap.
+	logf     func(format string, args ...any)
+	swapSaid sync.Once
 	// cleaned is closed once the containers a gradus before this one left are removed: no container
 	// is started before.
 	cleaned chan struct{}
@@ -209,8 +231,13 @@ type box struct {
 	// kit is the course's kit, whose image the container runs.
 	kit   kits.Kit
 	state image.State
-	// created is set once `docker run` has returned: the container may be there from then on.
-	created bool
+	// created is set once `docker run` has returned: the container may be there from then on. named is set
+	// when it said that it made one: the name is this container's until its removal.
+	created, named bool
+	// taken is set once the course is this gradus's (Config.Take): a container of the box's name is
+	// another's until then, and is not removed. refused is set when it is not, or when the container of its
+	// name is not one of this gradus's or of one before (unname): nothing is there to stop.
+	taken, refused bool
 	// stopping is set when the container is stopped on purpose: its end is no crash.
 	stopping bool
 	// ended is set when its end has begun: the container is removed by the one that set it.
@@ -250,10 +277,12 @@ func NewManager(ctx context.Context, cfg Config) *Manager {
 		gid:     cfg.GID,
 		images:  cfg.Images,
 		named:   cfg.Named,
+		takes:   cfg.Take,
 		grace:   grace,
 		theme:   cfg.Theme,
 		ctx:     ctx,
 		cleaned: make(chan struct{}),
+		logf:    log.Printf,
 		courses: map[string]*course{},
 		deleted: map[string]struct{}{},
 		stuck:   map[string]string{},
@@ -279,22 +308,12 @@ func (m *Manager) clean() {
 	}
 	asked, cancel := context.WithTimeout(m.ctx, docker.Timeout)
 	defer cancel()
-	out, err := m.cli.Run(asked, "ps", "--all",
-		"--filter", "label="+Label, "--filter", "label="+UIDLabel+"="+strconv.Itoa(m.uid),
-		"--format", `{{.ID}} {{.Label "`+PIDLabel+`"}}`)
-	if err != nil {
-		return
-	}
+	there, _ := m.listed(asked)
 	var left []string
-	for line := range strings.SplitSeq(strings.TrimSpace(string(out)), "\n") {
-		id, pid, _ := strings.Cut(strings.TrimSpace(line), " ")
-		if id == "" {
-			continue
+	for _, each := range there {
+		if !each.living {
+			left = append(left, each.id)
 		}
-		if n, err := strconv.Atoi(pid); err == nil && n > 0 && n != m.pid && alive(n) {
-			continue
-		}
-		left = append(left, id)
 	}
 	if len(left) == 0 {
 		return
@@ -302,6 +321,65 @@ func (m *Manager) clean() {
 	removing, cancel := context.WithTimeout(m.ctx, docker.Timeout)
 	defer cancel()
 	_, _ = m.cli.Run(removing, append([]string{"rm", "--force", "--volumes"}, left...)...)
+}
+
+// unname removes the containers that bear the name of the course's with the id and are no running gradus's:
+// clean looks for them once, at the start, and one may be killed while this one runs. It says whether there
+// were any, whose name is to be asked for again, or else why the name stays: a container of another gradus,
+// or one gradus does not know whose it is, is left alone. A container that has ended is nobody's, whatever
+// the pid says: after a restart of the machine another process may have the pid of a gradus that is no more.
+func (m *Manager) unname(ctx context.Context, id string) (left bool, whose string) {
+	asked, cancel := context.WithTimeout(ctx, docker.Timeout)
+	defer cancel()
+	there, err := m.listed(asked, "--filter", "label="+CourseLabel+"="+id)
+	if err != nil {
+		return false, "a container has the name of this course's already, and Docker did not say whose it is, try again: " + err.Error()
+	}
+	if len(there) == 0 {
+		return false, "a container gradus did not start has the name of this course's: remove it"
+	}
+	remove := []string{"rm", "--force", "--volumes"}
+	for _, each := range there {
+		if each.living && !each.over {
+			return false, "the container of this course runs already, started by another gradus of this user: stop that one, or open the course there"
+		}
+		remove = append(remove, each.id)
+	}
+	// One that could not be removed has the name still, and the start says so.
+	_ = m.docker(ctx, docker.Timeout, remove...)
+	return true, ""
+}
+
+// listing is a container as Docker lists it: whether it is this gradus's, by the label of its pid, whether
+// another gradus, by that label, is alive, and whether the container has ended.
+type listing struct {
+	id                string
+	own, living, over bool
+}
+
+// listed are the containers of the label and the uid, and of the filters too.
+func (m *Manager) listed(ctx context.Context, filters ...string) ([]listing, error) {
+	out, err := m.cli.Run(ctx, slices.Concat([]string{"ps", "--all",
+		"--filter", "label=" + Label, "--filter", "label=" + UIDLabel + "=" + strconv.Itoa(m.uid)}, filters,
+		[]string{"--format", `{{.ID}} {{.State}} {{.Label "` + PIDLabel + `"}}`})...)
+	if err != nil {
+		return nil, err
+	}
+	var there []listing
+	for line := range strings.Lines(string(out)) {
+		fields := strings.Fields(line)
+		if len(fields) < 2 {
+			continue
+		}
+		each := listing{id: fields[0], over: fields[1] == "exited" || fields[1] == "dead"}
+		if len(fields) > 2 {
+			n, err := strconv.Atoi(fields[2])
+			each.own = err == nil && n == m.pid
+			each.living = err == nil && n > 0 && !each.own && alive(n)
+		}
+		there = append(there, each)
+	}
+	return there, nil
 }
 
 // course is what the manager keeps of the course with the id, made if it has none; mu is held.
@@ -320,8 +398,8 @@ func Name(uid int, id string) string {
 }
 
 // State is the state of the container of the course, whose kit is kit: starting, running or
-// crashed; or, with no container of that very version of the kit, the state of the kit's image, as
-// package image says it — built, when a start would start one —; or NoKit, for a course of no kit, the
+// crashed, no-limits or unsupported; or, with no container of that very version of the kit, the state of
+// the kit's image, as package image says it — built, when a start would start one —; or NoKit, for a course of no kit, the
 // zero kit, which has none.
 func (m *Manager) State(ctx context.Context, id string, kit kits.Kit) image.State {
 	m.mu.Lock()
@@ -345,7 +423,7 @@ func (m *Manager) Living(id, kit string) (image.State, kits.Kit, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	c, ok := m.courses[id]
-	if !ok || kit == "" || c.box == nil || c.box.kit.ID != kit || c.box.state.State == Crashed {
+	if !ok || kit == "" || c.box == nil || c.box.kit.ID != kit || over(c.box.state.State) {
 		return image.State{}, kits.Kit{}, false
 	}
 	return c.box.state, c.box.kit, true
@@ -378,6 +456,7 @@ func (m *Manager) Start(ctx context.Context, id string, kit kits.Kit, folder str
 	// Docker is asked outside the lock: it may take its time.
 	state := m.images.State(ctx, kit)
 	if state.State != image.Built {
+		m.reconsider(id)
 		return state, nil
 	}
 	tag := m.images.Image(kit)
@@ -404,7 +483,7 @@ func (m *Manager) Start(ctx context.Context, id string, kit kits.Kit, folder str
 	if c.box != nil && !c.box.kit.Is(kit) {
 		m.retire(c)
 	}
-	if c.box != nil && c.box.state.State != Crashed {
+	if c.box != nil && !over(c.box.state.State) {
 		return c.box.state, nil
 	}
 	previous := c.leaving
@@ -433,6 +512,18 @@ func (m *Manager) Start(ctx context.Context, id string, kit kits.Kit, folder str
 	return b.state, nil
 }
 
+// reconsider lets go of a container that did not start for what Docker was, once Docker asked anew has no
+// image to start it from: the state of the course is then the image's, whose build the learner follows. One
+// that crashed stays, with its log.
+func (m *Manager) reconsider(id string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if c, ok := m.courses[id]; ok && c.box != nil && c.box.ended && over(c.box.state.State) && c.box.state.State != Crashed {
+		m.retire(c)
+		m.forget(c)
+	}
+}
+
 // current is the state of the course's container if it starts or runs, of the kit, and true; an
 // error once gradus stops. A container of another kit, or of another version of it, is stopped
 // (retire).
@@ -452,7 +543,7 @@ func (m *Manager) current(id string, kit kits.Kit) (image.State, bool, error) {
 		}
 		m.retire(c)
 	}
-	if ok && c.box != nil && c.box.state.State != Crashed {
+	if ok && c.box != nil && !over(c.box.state.State) {
 		return c.box.state, true, nil
 	}
 	return image.State{}, false, nil
@@ -468,7 +559,8 @@ func (m *Manager) replaced(kit kits.Kit) bool {
 // stops the container"): a container of another kit's image is stopped at once — the next start, by
 // the lesson's page or a command, is from kit's —, and the course's watchers are told, so that its
 // page takes the state of the new kit's IDE at once. One of another version of the same kit is left to
-// the next start, which stops it.
+// the next start, which stops it. It is said too when the course is taken for this gradus after another
+// had it, whose learner may have confirmed a goal there: a start refused for that other is forgotten.
 func (m *Manager) Rekit(id, kit string) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -477,7 +569,7 @@ func (m *Manager) Rekit(id, kit string) {
 		// Nothing is kept of it: no container, and no page that watches.
 		return
 	}
-	if c.box != nil && c.box.kit.ID != kit && !m.ending() {
+	if c.box != nil && (c.box.kit.ID != kit || c.box.refused) && !m.ending() {
 		m.retire(c)
 	}
 	c.notify()
@@ -518,14 +610,51 @@ func (m *Manager) ending() bool {
 	return m.closed || m.ctx.Err() != nil
 }
 
-// run starts the container: once the one before it of the course is removed, and those a gradus
-// before left; the folder of its workspace/ made, so that Docker does not make it as root, and the
-// volume of the cache, if the kit names one; then `docker run`, the wait for its end, and the wait
+// take takes the course of the box for this gradus, or ends the box with why it may not, once previous, the
+// one before it, is gone, which who waits for the box waits for (Remove); a container of
+// an example is always this gradus's.
+func (m *Manager) take(c *course, b, previous *box) bool {
+	var err error
+	if m.takes != nil && !isExample(c.id) {
+		err = m.takes(c.id)
+	}
+	if err != nil && previous != nil {
+		<-previous.gone
+		b.removeErr = previous.removeErr
+	}
+	if err != nil {
+		m.refuse(c, b, "the container of this course did not start: "+err.Error())
+		return false
+	}
+	m.mu.Lock()
+	b.taken = true
+	m.mu.Unlock()
+	return true
+}
+
+// refuse ends the box, whose container never started since the course, or the name, is another's. It is no
+// crash (crash): a container of this name is not this gradus's, so its log is not read, and it is not
+// removed. It says nothing of the kit.
+func (m *Manager) refuse(c *course, b *box, reason string) {
+	m.mu.Lock()
+	b.refused, b.outside = true, true
+	state := image.State{State: Crashed, Image: b.state.Image, StartedAt: b.state.StartedAt, Error: reason}
+	m.mu.Unlock()
+	m.end(c, b, &state)
+}
+
+// run starts the container: once the course is this gradus's (take), and once the one before it of the course is removed, and those a gradus
+// before left; Docker asked whether it is rootless and whether it holds the container's limits (limits);
+// the folder of its workspace/ made, with that of the IDE's settings in it, so that Docker does not make them
+// as root, and the volume of the cache, if the kit names one; then `docker run`, the wait for its end, and the wait
 // for the kit's web interface, if it has one. A
 // stop meanwhile ends the waits; a daemon that does not answer in its time is a crash, which a start
 // starts again.
 func (m *Manager) run(c *course, b *box, previous *box, tag, workspacePath string) {
 	defer m.running.Done()
+	if !m.take(c, b, previous) {
+		return
+	}
 	var gone <-chan struct{}
 	if previous != nil {
 		gone = previous.gone
@@ -540,37 +669,57 @@ func (m *Manager) run(c *course, b *box, previous *box, tag, workspacePath strin
 		}
 	}
 	err := b.ctx.Err()
+	var memory int64
+	if err == nil {
+		memory, err = m.limits(b)
+	}
 	if err == nil {
 		err = os.MkdirAll(workspacePath, 0o755)
+	}
+	if err == nil {
+		err = makeSettingsFolder(b.kit, workspacePath)
 	}
 	if err == nil && b.kit.Container.Cache != "" && !isExample(c.id) {
 		err = m.docker(b.ctx, docker.Timeout, "volume", "create", image.CacheVolume(m.uid, b.kit))
 	}
-	var memory int64
-	if err == nil {
-		memory, err = m.memory(b.ctx)
-	}
+	whose := "" // of the container that has the name, if it is not to be touched
 	if err == nil {
 		err = m.create(b, c.id, tag, workspacePath, memory)
+		if nameTaken(err) {
+			var left bool
+			if left, whose = m.unname(b.ctx, c.id); left {
+				err = m.create(b, c.id, tag, workspacePath, memory)
+			}
+		}
 	}
 	m.mu.Lock()
-	b.created = true
+	b.created, b.named, b.refused = whose == "", err == nil, whose != ""
 	if err == nil {
 		delete(m.stuck, c.id) // Docker gives a name again only once its container is gone.
 	}
 	stopping := b.stopping
 	m.mu.Unlock()
+	unsuited := new(unsuitedError)
 	switch failed := new(docker.Error); {
 	case stopping:
 		m.end(c, b, nil)
 		return
-	case errors.As(err, &failed) && strings.Contains(failed.Stderr, "is already in use"):
-		m.crashOutside(c, b, "the container of this course runs already, started by another gradus of this user: stop that one, or open the course there; "+err.Error())
+	case errors.As(err, &unsuited):
+		m.unsuited(c, b, unsuited)
 		return
-	case errors.As(err, &failed) && strings.Contains(failed.Stderr, "seccomp profile"):
-		// The docker program reads the profile from gradus's file; one confined from the system's
-		// folder of temporary files, as Docker's snap on Ubuntu, does not see it.
-		m.crashOutside(c, b, "the docker program could not read gradus's profile of seccomp, which this kit's container starts with, from the system's folder of temporary files — a docker confined from it, as Docker's snap on Ubuntu is, does not see it: "+err.Error())
+	case whose != "":
+		// A gradus that stops ends it itself, as it does one that crashes then (crash).
+		if b.ctx.Err() == nil {
+			m.refuse(c, b, whose+"; "+err.Error())
+		}
+		return
+	case nameTaken(err):
+		m.crashOutside(c, b, "the container a gradus before left of this course was not removed, and has its name; "+err.Error())
+		return
+	case errors.As(err, &failed) && strings.Contains(failed.Stderr, "opening seccomp profile"):
+		// These are the words of the docker program, which reads the profile from gradus's file, not of
+		// its daemon, which may refuse the profile itself.
+		m.unseen(c, b, failed)
 		return
 	case errors.As(err, &failed) && strings.Contains(failed.Stderr, "/dev/net/tun"):
 		m.crashOutside(c, b, "this kit's container makes TUN devices, and the machine of Docker has no /dev/net/tun: load the kernel's module tun there, `modprobe tun`; "+err.Error())
@@ -585,6 +734,12 @@ func (m *Manager) run(c *course, b *box, previous *box, tag, workspacePath strin
 	m.running.Add(1)
 	go m.wait(c, b)
 	m.ready(c, b)
+}
+
+// nameTaken says whether `docker run` failed since a container of the course's name is there.
+func nameTaken(err error) bool {
+	failed := new(docker.Error)
+	return errors.As(err, &failed) && strings.Contains(failed.Stderr, "is already in use")
 }
 
 // create runs `docker run` of the course's container, its arguments runArgs; for a kit that widens
@@ -614,30 +769,6 @@ func (m *Manager) docker(ctx context.Context, limit time.Duration, args ...strin
 	return err
 }
 
-// memory asks Docker how much memory it has, `docker info`, at each start, so that a change of the
-// memory of Docker Desktop's virtual machine is taken at the next one, and gives the limit of a
-// course's container of it (memoryLimit); a daemon that does not answer with a number is an error.
-func (m *Manager) memory(ctx context.Context) (int64, error) {
-	asked, cancel := context.WithTimeout(ctx, docker.Timeout)
-	defer cancel()
-	out, err := m.cli.Run(asked, "info", "--format", "{{.MemTotal}}")
-	switch {
-	case err != nil && ctx.Err() == nil && errors.Is(asked.Err(), context.DeadlineExceeded):
-		return 0, fmt.Errorf("the daemon did not say how much memory it has in %v", docker.Timeout)
-	case err != nil:
-		return 0, fmt.Errorf("the daemon did not say how much memory it has: %w", err)
-	}
-	said := strings.TrimSpace(string(out))
-	total, err := strconv.ParseInt(said, 10, 64)
-	switch {
-	case err != nil:
-		return 0, fmt.Errorf("the daemon said it has %q of memory, not a number of bytes", said)
-	case memoryLimit(total) <= 0:
-		return 0, fmt.Errorf("the daemon said it has %d bytes of memory, too little for a limit of a mebibyte", total)
-	}
-	return memoryLimit(total), nil
-}
-
 // pidsLimit is how many processes, threads counted, a course's container may have (DECISIONS.md,
 // entry 44): seven times the most a kit's example was measured to take, and a fork bomb stays
 // inside it.
@@ -660,12 +791,13 @@ func memoryLimit(total int64) int64 {
 // network; the learner's uid and gid; no capability; no new privileges; a read-only root; at most
 // pidsLimit processes, and memory bytes of memory with no swap, the memory and the swap being one
 // limit; /tmp on a tmpfs with exec, where `go test` runs its binaries, and each path the kit names
-// on a tmpfs the uid's alone, within the limit of memory; the course's workspace/ mounted, and the
+// on a tmpfs the uid's alone, within the limit of memory; the course's workspace/ mounted, and over
+// it, for a kit of code-server, an empty folder in place of the settings it reads there (settings.go), and the
 // volume of the cache where the kit names its path — of an example, a volume with no name. What the kit widens its boundary by, and nothing
 // else, is added (entry 44): namespaces, aslr and perf, the profile of seccomp of gradus's at the
 // path profile in place of Docker's default, with the rules of each; tun, the device /dev/net/tun. The
 // start is the image's own. Nothing of gradus's environment is passed: docker run gives the
-// container the image's, and no -e.
+// container the image's, and one variable beside, of a word of gradus's own (namelessProxy).
 func (m *Manager) runArgs(name, id string, kit kits.Kit, tag, workspacePath string, memory int64, profile string) []string {
 	uid, gid := strconv.Itoa(m.uid), strconv.Itoa(m.gid)
 	theirs := ",uid=" + uid + ",gid=" + gid + ",mode=0700"
@@ -694,6 +826,8 @@ func (m *Manager) runArgs(name, id string, kit kits.Kit, tag, workspacePath stri
 		args = append(args, "--tmpfs", path+":rw,nosuid,nodev,size="+tmpfsSize+theirs)
 	}
 	args = append(args, "--mount", mount("bind", workspacePath, workspace))
+	args = append(args, coverSettings(kit)...)
+	args = append(args, namelessProxy(kit)...)
 	if kit.Container.Cache != "" {
 		volume := image.CacheVolume(m.uid, kit)
 		if isExample(id) {
@@ -832,6 +966,34 @@ func (m *Manager) crashOutside(c *course, b *box, reason string) {
 	m.crash(c, b, nil, reason)
 }
 
+// unsuited ends the container, never started, as one gradus starts none of on this Docker. One stopped on
+// purpose meanwhile keeps its state (end).
+func (m *Manager) unsuited(c *course, b *box, found *unsuitedError) {
+	state := found.state
+	m.mu.Lock()
+	b.created = false // Docker was not asked to run it, so nothing is to be removed.
+	state.Image, state.StartedAt = b.state.Image, b.state.StartedAt
+	m.mu.Unlock()
+	m.end(c, b, &state)
+}
+
+// unseen ends the container, never started, as one whose profile of seccomp the docker program did not see:
+// a crash that says nothing of the kit, with its cause, by which the screen says in the learner's language
+// what to do, and docker's own words apart from gradus's.
+func (m *Manager) unseen(c *course, b *box, failed *docker.Error) {
+	m.mu.Lock()
+	b.outside = true
+	state := image.State{State: Crashed, Image: b.state.Image, StartedAt: b.state.StartedAt, Cause: CauseProfile}
+	m.mu.Unlock()
+	state.Error = "the docker program could not read gradus's profile of seccomp, which this kit's container starts with, from the folder of temporary files — a docker confined from it, as Docker's snap on Ubuntu is, does not see it: stop gradus and start it with TMPDIR naming a folder in the home folder that is not hidden, or install Docker from Docker's own packages; " + failed.Error()
+	for line := range strings.Lines(failed.Stderr) {
+		if line = strings.TrimSpace(line); line != "" {
+			state.Output = append(state.Output, line)
+		}
+	}
+	m.end(c, b, &state)
+}
+
 // ofImage says whether what docker run said is a fault of the image: it has no command, or the runtime
 // could not start it, unless for want of what the machine gives.
 func ofImage(said string) bool {
@@ -874,18 +1036,23 @@ func (m *Manager) end(c *course, b *box, crashed *image.State) {
 	if crashed != nil && !b.stopping {
 		b.state = *crashed
 	}
-	created := b.created
+	created, named := b.created, b.named
 	m.mu.Unlock()
 	b.cancel()
-	if created {
-		// Written before gone is closed, and read once it is (Remove).
+	// Written before gone is closed, and read once it is (Remove).
+	switch {
+	case created && named:
 		b.removeErr = m.remove(b.name)
+	case created:
+		b.removeErr = m.removeOwn(c.id)
 	}
 	b.transport.CloseIdleConnections()
 	m.mu.Lock()
-	if b.removeErr != nil {
+	switch {
+	case !created: // What is stuck is another's, if anything.
+	case b.removeErr != nil:
 		m.stuck[c.id] = b.kit.ID
-	} else if created {
+	default:
 		delete(m.stuck, c.id)
 	}
 	if c.leaving == b {
@@ -907,6 +1074,26 @@ func (m *Manager) end(c *course, b *box, crashed *image.State) {
 func (m *Manager) remove(name string) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(m.ctx), removeTimeout)
 	defer cancel()
+	return m.removeIn(ctx, name)
+}
+
+// removeOwn removes, in the time of remove, the containers of the course with the id that this gradus made,
+// by its labels, not by their name: where `docker run` did not say that it made one, the name may be of a
+// container of another gradus, or of one gradus did not start, which stays (unname).
+func (m *Manager) removeOwn(id string) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(m.ctx), removeTimeout)
+	defer cancel()
+	there, err := m.listed(ctx, "--filter", "label="+CourseLabel+"="+id)
+	for _, each := range there {
+		if each.own {
+			err = errors.Join(err, m.removeIn(ctx, each.id))
+		}
+	}
+	return err
+}
+
+// removeIn removes the container of the name, or of Docker's id, in ctx.
+func (m *Manager) removeIn(ctx context.Context, name string) error {
 	_, err := m.cli.Run(ctx, "rm", "--force", "--volumes", name)
 	if failed := new(docker.Error); errors.As(err, &failed) && strings.Contains(failed.Stderr, "No such container") {
 		return nil
@@ -915,20 +1102,22 @@ func (m *Manager) remove(name string) error {
 }
 
 // stop stops the course's container on purpose, whatever its state. One whose `docker run` has
-// returned is removed now. One whose `docker run` runs is removed by its name now, while that is
+// returned is removed now. One whose `docker run` runs is removed by its labels now, while that is
 // interrupted — the daemon may have created it already, and docker may take docker.StopDelay to
 // end —, and again by the one that started it once it has returned, for one created meanwhile.
 func (m *Manager) stop(c *course, b *box) {
 	m.mu.Lock()
 	b.stopping = true
-	created := b.created
+	created, taken, refused := b.created, b.taken, b.refused
 	m.mu.Unlock()
 	b.cancel()
-	if created {
+	if created || refused {
 		m.end(c, b, nil)
 		return
 	}
-	_ = m.remove(b.name)
+	if taken {
+		_ = m.removeOwn(c.id)
+	}
 }
 
 // Remove removes the container of the course with the id, which is being deleted (DECISIONS.md,
@@ -936,7 +1125,8 @@ func (m *Manager) stop(c *course, b *box) {
 // container is removed — and the one a stop left before it, if any —, or until ctx ends. No
 // container of the course starts after it: a start, or a command, is ErrDeleted. A removal that
 // failed, or was not waited for to its end, says so, and the course may start a container again:
-// it is not deleted. A course with no container asks Docker nothing.
+// it is not deleted. Asked again, it removes the container Docker did not remove then. A course with no
+// container asks Docker nothing.
 func (m *Manager) Remove(ctx context.Context, id string) error {
 	m.mu.Lock()
 	m.deleted[id] = struct{}{}
@@ -946,11 +1136,12 @@ func (m *Manager) Remove(ctx context.Context, id string) error {
 		left = append(left, c.leaving)
 	}
 	b := c.box
+	crashed := b != nil && b.ended
 	if b != nil {
 		left = append(left, b)
 		c.box = nil
 		// One that crashed is removed already, or is being removed by the one that ended it.
-		if !b.ended {
+		if !crashed {
 			c.leaving = b
 			// The stop runs on its own, so that ctx bounds the wait for it. Once gradus stops, Wait
 			// waits for its own stop of every container, not for this one.
@@ -970,21 +1161,63 @@ func (m *Manager) Remove(ctx context.Context, id string) error {
 	m.forget(c)
 	m.mu.Unlock()
 	for _, each := range left {
-		var err error
-		select {
-		case <-each.gone:
-			err = each.removeErr
-		case <-ctx.Done():
-			err = ctx.Err()
-		}
-		if err != nil {
-			m.mu.Lock()
-			delete(m.deleted, id)
-			m.mu.Unlock()
-			return fmt.Errorf("the container of the course was not removed: %w", err)
+		err := gone(ctx, each)
+		// What Docker did not remove of one that crashed is among the stuck, and is tried again.
+		if err != nil && (each != b || !crashed || ctx.Err() != nil) {
+			return m.notRemoved(id, err)
 		}
 	}
-	return nil
+	// One Docker did not remove before, which none of these has taken the place of.
+	for {
+		stuck, err := m.stuckIn(id)
+		if err == nil && stuck != nil {
+			err = gone(ctx, stuck)
+		}
+		if err != nil {
+			return m.notRemoved(id, err)
+		}
+		if stuck == nil {
+			return nil
+		}
+	}
+}
+
+// gone waits until the container is removed, or until ctx ends, and gives why it may be there still.
+func gone(ctx context.Context, b *box) error {
+	select {
+	case <-b.gone:
+		return b.removeErr
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// notRemoved gives the course of a deletion that failed with err back: it may start a container again.
+func (m *Manager) notRemoved(id string, err error) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.deleted, id)
+	return fmt.Errorf("the container of the course was not removed: %w", err)
+}
+
+// stuckIn is the container of the course being deleted that Docker did not remove before, being removed
+// now; nil if there is none. Once gradus stops, no removal is begun, and one that stays is ErrStopping.
+func (m *Manager) stuckIn(id string) (*box, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	kit, stuck := m.stuck[id]
+	if !stuck {
+		return nil, nil
+	}
+	c := m.course(id)
+	if c.leaving != nil {
+		return c.leaving, nil
+	}
+	if m.ending() {
+		m.forget(c)
+		return nil, ErrStopping
+	}
+	return m.unstick(c, kit), nil
 }
 
 // Hold says that a page of the course is open, or a command of the model runs in its container

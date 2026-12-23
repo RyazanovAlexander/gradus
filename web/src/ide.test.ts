@@ -1,8 +1,10 @@
 // What the lesson's screen makes of the state of the course's IDE, in Node.
 import { describe, expect, it } from 'vitest';
 
+import type { IDEState } from './api';
 import { texts } from './i18n';
 import {
+    causeSaid,
     comesAlone,
     crashedOf,
     doneOf,
@@ -11,9 +13,11 @@ import {
     failedOf,
     hasArea,
     kitSaid,
+    noLimitsSaid,
     stepOf,
     TAIL,
     tailOf,
+    unsupportedSaid,
     viewOf,
 } from './ide';
 
@@ -21,7 +25,17 @@ const { ru, en } = { ru: texts.ru.ide, en: texts.en.ide };
 
 describe('viewOf', () => {
     it('gives each state its card, the image built the container about to start, and nothing to one not known', () => {
-        for (const state of ['no-docker', 'no-access', 'not-built', 'building', 'failed', 'running', 'crashed']) {
+        for (const state of [
+            'no-docker',
+            'no-access',
+            'unsupported',
+            'no-limits',
+            'not-built',
+            'building',
+            'failed',
+            'running',
+            'crashed',
+        ]) {
             expect(viewOf({ state })).toBe(state);
         }
         expect(viewOf({ state: 'built' })).toBe('starting');
@@ -85,12 +99,52 @@ describe('a kit gradus may not use now', () => {
     });
 });
 
+describe('unsupportedSaid', () => {
+    it('says what stands in Docker’s place, by the cause, and what to do', () => {
+        expect(unsupportedSaid('podman', ru)).toEqual({
+            title: 'Вместо Docker здесь Podman',
+            text: 'За командой docker на этой машине стоит Podman. IDE урока и проверки тьютора работают в контейнере курса, а gradus запускает его только в Docker.',
+            remedy: 'Установите Docker и запустите его службу. Что стоит за командой docker, покажет она сама:',
+            command: 'docker version',
+        });
+        const rootless = unsupportedSaid('rootless', en);
+        expect(rootless.title).toBe('Docker runs without root');
+        expect(rootless.text).toMatch(/cannot write files in the course’s folder/);
+        // The variable is stronger than the context, and gradus holds the one it was started with.
+        expect(rootless.remedy).toMatch(/DOCKER_HOST.*start gradus again/);
+        expect(rootless.command).toBe('docker context use default');
+    });
+});
+
+describe('noLimitsSaid', () => {
+    it('names the limits Docker cannot hold, those of them alone', () => {
+        expect(noLimitsSaid(['memory', 'pids'], ru)).toEqual({
+            title: 'Docker не ограничивает контейнеры',
+            text: 'Docker на этой машине не может ограничить ни память контейнера, ни число процессов в нём. Без этих пределов программа урока, вышедшая из-под контроля, заняла бы всю машину, поэтому gradus не запускает контейнер курса.',
+            remedy: 'Пределы Docker ставит через cgroup, и контроллеры memory и pids ему здесь недоступны. Строки о cgroup и предупреждения покажет команда в терминале:',
+            command: 'docker info',
+        });
+        const memory = noLimitsSaid(['memory'], en);
+        expect(memory.text).toMatch(
+            /^Docker on this machine cannot limit the memory of a container\. Without that limit a program/,
+        );
+        expect(memory.remedy).toMatch(/the memory controller is not available to it here\. A command/);
+        const pids = noLimitsSaid(['pids'], en);
+        expect(pids.text).toMatch(/^Docker on this machine cannot limit the number of processes in a container\. /);
+        expect(pids.remedy).toMatch(/the pids controller is not available/);
+    });
+});
+
 describe('comesAlone', () => {
     it('takes from an answer the states the stream may not give, and leaves it a build, a start and a crash', () => {
-        expect(['no-docker', 'no-access', 'not-built', 'built', 'failed'].every((state) => comesAlone({ state }))).toBe(
-            true,
+        expect(
+            ['no-docker', 'no-access', 'unsupported', 'not-built', 'built', 'failed'].every((state) =>
+                comesAlone({ state }),
+            ),
+        ).toBe(true);
+        expect(['building', 'starting', 'running', 'crashed', 'no-limits'].some((state) => comesAlone({ state }))).toBe(
+            false,
         );
-        expect(['building', 'starting', 'running', 'crashed'].some((state) => comesAlone({ state }))).toBe(false);
     });
 });
 
@@ -150,6 +204,32 @@ describe('crashedOf', () => {
     });
 });
 
+describe('causeSaid', () => {
+    const lines = ['docker: opening seccomp profile (/tmp/x) failed'];
+    const crashed: IDEState = { state: 'crashed', error: 'the docker program could not read it', output: lines };
+
+    it('says of a Docker that does not see the temporary folder what is the matter and what to do, in both languages', () => {
+        const command = 'mkdir -p ~/gradus-tmp && TMPDIR=~/gradus-tmp gradus';
+        expect(causeSaid({ ...crashed, cause: 'profile' }, ru)).toEqual({
+            text: 'Docker не видит временную папку, через которую gradus передаёт ему настройки контейнера. Так бывает с Docker, установленным из snap.',
+            lines,
+            remedy: 'Остановите gradus и запустите его с временной папкой в домашнем каталоге, имя которой не начинается с точки. Или установите Docker из пакетов самого Docker.',
+            command,
+        });
+        expect(causeSaid({ ...crashed, cause: 'profile' }, en)).toEqual({
+            text: 'Docker does not see the temporary folder through which gradus gives it the container’s settings. It is so with Docker installed as a snap.',
+            lines,
+            remedy: 'Stop gradus and start it with a temporary folder in your home folder whose name does not begin with a dot. Or install Docker from Docker’s own packages.',
+            command,
+        });
+    });
+
+    it('says nothing of a container that fell by any other cause', () => {
+        expect(causeSaid(crashed, ru)).toBeNull();
+        expect(causeSaid({ state: 'unsupported', cause: 'podman' }, ru)).toBeNull();
+    });
+});
+
 describe('in English', () => {
     it('says the step, the failed build and the fallen container', () => {
         expect(stepOf({ n: 4, of: 8, name: 'Go 1.27.4' }, en)).toBe('Step 4 of 8: Go 1.27.4');
@@ -169,7 +249,16 @@ describe('hasArea', () => {
     it('gives the IDE an area but in a course of no kit, and a kit of no web interface only while the learner acts', () => {
         expect(hasArea(null)).toBe(true);
         expect(hasArea({ state: 'no-kit' })).toBe(false);
-        for (const state of ['no-docker', 'no-access', 'not-built', 'building', 'failed', 'crashed']) {
+        for (const state of [
+            'no-docker',
+            'no-access',
+            'unsupported',
+            'no-limits',
+            'not-built',
+            'building',
+            'failed',
+            'crashed',
+        ]) {
             expect(hasArea({ state })).toBe(true);
         }
         for (const state of ['built', 'starting', 'running']) {

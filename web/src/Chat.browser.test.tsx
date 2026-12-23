@@ -7,7 +7,16 @@ import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
-import { type Course, CourseNotFound, type Entry, type Route, ServerError, type StreamEvent, TutorBusy } from './api';
+import {
+    type Course,
+    CourseElsewhere,
+    CourseNotFound,
+    type Entry,
+    type Route,
+    ServerError,
+    type StreamEvent,
+    TutorBusy,
+} from './api';
 import { Chat, type LessonAct, type Send } from './Chat';
 import css from './chat.css?raw';
 import { advice } from './conversation';
@@ -364,6 +373,7 @@ describe('Chat in the browser', () => {
         'rate-limited',
         'unreachable',
         'stopped',
+        'interrupted',
         'failed',
         'something-new',
     ]) {
@@ -574,6 +584,11 @@ describe('Chat in the browser', () => {
 
     for (const [name, error, said] of [
         ['the tutor still answers', new TutorBusy(409, 'busy'), 'Тьютор ещё отвечает: напишите, когда он закончит.'],
+        [
+            'another gradus has the course',
+            new CourseElsewhere(409, 'elsewhere'),
+            'Этот курс занят другим запущенным gradus. Продолжите там или остановите его (Ctrl+C) и попробуйте ещё раз.',
+        ],
         ['the message is too long', new ServerError(413, 'long'), 'Сообщение слишком длинное: сократите его.'],
         ['the server fails', new ServerError(500, 'disk'), 'Не удалось отправить сообщение. Попробуйте ещё раз.'],
         ['the network fails', new TypeError('Failed to fetch'), 'Не удалось отправить сообщение. Попробуйте ещё раз.'],
@@ -645,6 +660,19 @@ describe('Chat in the browser', () => {
         await s.give({ kind: 'delta', call: 41, text: '\nи последняя' });
         await new Promise((resolve) => setTimeout(resolve, 50));
         expect(window.scrollY).toBe(0);
+    });
+
+    it('follows a formula drawn after the words around it', async () => {
+        const s = await opened();
+        await s.entries(...many(), entry(41, 'call.started', { cause: 40, provider: 'openai' }));
+        const rows = Array.from({ length: 12 }, () => '\\frac{a}{b} \\\\').join('\n');
+        await s.give(
+            { kind: 'call', call: 41 },
+            { kind: 'delta', call: 41, text: `$$\\begin{matrix}${rows}\\end{matrix}$$` },
+        );
+        // Its source first, while what draws it is loaded, then the formula, higher than the source.
+        await vi.waitFor(() => expect(document.querySelector('.chat-turn math')).not.toBeNull());
+        expect(bottom()).toBe(true);
     });
 
     it('follows the conversation still when the word of a scroll comes just as a turn is drawn', async () => {
@@ -1138,6 +1166,44 @@ describe('Chat and the lessons', () => {
         expect(within(card).getByText('Ещё 2 задачи')).not.toBeNull();
     });
 
+    it('draws a verdict on a run that only reads as judged by eye, with the run under it', async () => {
+        const s = stream();
+        renderChat({ watch: s.watch, readRoute: async () => openOn(8) });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        const command = ['excalidraw-outline', 'design.excalidraw'];
+        await s.entries(
+            ...opening,
+            entry(10, 'call.ended', { call: 6, outcome: 'answered' }),
+            entry(11, 'lesson.checked', { lesson: 8 }, 'learner'),
+            entry(12, 'call.started', { cause: 11 }),
+            entry(13, 'call.tool', { call: 12, name: 'run', input: { command, dir: 'lessons/01' } }, 'model'),
+            entry(14, 'call.result', {
+                call: 12,
+                tool: 13,
+                text: `Run run-0a: ${command.join(' ')} exited with code 0, with no output.`,
+                failed: false,
+            }),
+            entry(
+                15,
+                'call.tool',
+                { call: 12, name: 'give_verdict', input: { passed: true, runs: ['run-0a'] } },
+                'model',
+            ),
+            entry(16, 'call.result', {
+                call: 12,
+                tool: 15,
+                text: 'The verdict is kept on the lesson in the folder "lessons/01": the solution is right, judged. The lesson is closed.',
+                failed: false,
+            }),
+            entry(17, 'call.ended', { call: 12, outcome: 'answered' }),
+        );
+        const verdict = await screen.findByRole('region', { name: 'Вердикт' });
+        expect(within(verdict).getByText('Вердикт · на глаз')).not.toBeNull();
+        expect(within(verdict).getByRole('list', { name: 'Запуски' }).textContent).toBe(
+            `${command.join(' ')}код выхода 0`,
+        );
+    });
+
     it('draws a verdict judged by eye, «Неверно», with no runs; and none gradus refused', async () => {
         const s = stream();
         renderChat({ watch: s.watch, readRoute: async () => openOn(8) });
@@ -1489,5 +1555,66 @@ describe('Chat and a deletion it did not hear of', () => {
         gone = true;
         await s.give({ kind: 'closed' });
         await vi.waitFor(() => expect(leave).toHaveBeenCalledWith('/courses'));
+    });
+
+    // The course is read once, and then refused for want of gradus's token.
+    const refused = async () => {
+        const s = stream();
+        const leave = vi.fn();
+        const read = vi
+            .fn(async (): Promise<Course> => {
+                throw new ServerError(401, 'gradus answers whoever has its token');
+            })
+            .mockResolvedValueOnce(course);
+        renderChat({ watch: s.watch, leave, read });
+        await vi.waitFor(() => expect(s.watch).toHaveBeenCalled());
+        await s.entries(...answered);
+        return { s, leave, read };
+    };
+
+    it('loads its page anew, once, when gradus takes its token no more, and the page says what to open', async () => {
+        const { s, leave } = await refused();
+        await s.give({ kind: 'closed' });
+        await vi.waitFor(() => expect(leave).toHaveBeenCalledWith(window.location.pathname + window.location.search));
+        expect(leave).toHaveBeenCalledTimes(1);
+    });
+
+    it('stays with a text not sent, which would go with the page, and says that the connection is lost', async () => {
+        const { s, leave, read } = await refused();
+        await userEvent.fill(field(), 'Длинный ответ');
+        await s.give({ kind: 'closed' });
+        await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+        await screen.findByText(/Обновите страницу/);
+        expect(leave).not.toHaveBeenCalled();
+        expect(field().value).toBe('Длинный ответ');
+    });
+
+    // The text a card asked for, sent.
+    const sentCard = [
+        entry(91, 'call.started', { cause: 1, provider: 'openai' }),
+        entry(92, 'call.tool', { call: 91, name: 'ask_text', input: { title: 'Где вы пишете на Go?' } }, 'model'),
+        entry(93, 'call.result', { call: 91, tool: 92, text: 'shown', failed: false }),
+        entry(94, 'call.ended', { call: 91, outcome: 'answered' }),
+        entry(95, 'widget.answered', { tool: 92, answer: { text: 'В сервисах' } }, 'learner'),
+    ];
+
+    it('takes the answer of a card that is sent for no text to lose, and the same answer being changed for one', async () => {
+        const { s, leave, read } = await refused();
+        await s.entries(...sentCard);
+        await s.give({ kind: 'call', call: 0 });
+        const text = screen.getByRole('textbox', { name: 'Где вы пишете на Go?' }) as HTMLTextAreaElement;
+        expect(text.value).toBe('В сервисах');
+        await userEvent.click(screen.getByRole('button', { name: texts.ru.widgets.change }));
+        await s.give({ kind: 'closed' });
+        await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+        await screen.findByText(/Обновите страницу/);
+        expect(leave).not.toHaveBeenCalled();
+        expect(text.value).toBe('В сервисах');
+
+        cleanup();
+        const again = await refused();
+        await again.s.entries(...sentCard);
+        await again.s.give({ kind: 'closed' });
+        await vi.waitFor(() => expect(again.leave).toHaveBeenCalledTimes(1));
     });
 });

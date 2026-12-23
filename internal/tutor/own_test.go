@@ -205,6 +205,8 @@ type kitContainers struct {
 	before func() error
 }
 
+func (k *kitContainers) Rekit(string, string) {}
+
 func (k *kitContainers) Exec(_ context.Context, id string, kit kits.Kit, _, dir string, argv []string, limit time.Duration) (container.Result, error) {
 	if k.before != nil {
 		if err := k.before(); err != nil {

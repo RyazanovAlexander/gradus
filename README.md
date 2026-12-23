@@ -14,3 +14,18 @@
 [![Vulnerabilities](https://sonarcloud.io/api/project_badges/measure?project=RyazanovAlexander_gradus&metric=vulnerabilities)](https://sonarcloud.io/summary/new_code?id=RyazanovAlexander_gradus)
 
 Local AI tutor with a living learning graph. Small steps: a bit of theory, then hands-on practice in an IDE in your browser. The LLM checks your work and reshapes the path as you go.
+
+## Running it
+
+`just run` in the dev container builds gradus and starts it:
+
+```
+gradus is at http://127.0.0.1:8158/?token=6f0c… — Ctrl+C stops it.
+The courses are kept in /home/you/.local/share/gradus/courses.
+The model is called through Claude Code, the learner's own, with its own model.
+```
+
+Open the first line's address once in your browser. The token in it keeps other users of the
+machine out: the browser remembers it, so after that a bookmark of `http://127.0.0.1:8158/` works, also
+after gradus is started again. The token is kept in the file `token` of the folder of courses, for you
+alone; delete the file and start gradus again to have another.

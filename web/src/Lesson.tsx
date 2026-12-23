@@ -48,7 +48,6 @@ import {
     showPath,
     skipLesson,
     startIDE as startOnServer,
-    TutorBusy,
     type Watch,
     watchCourse,
 } from './api';
@@ -68,6 +67,7 @@ import { type PathLinks, PathLinksContext } from './Code';
 import type { AskLesson } from './CoursePage';
 import { fromLesson, isGiven, nameOf, openingWords, pageOf, turnAfter, turnsOf } from './conversation';
 import { type ReadIDE, useCourseIDE } from './courseIDE';
+import { failureOf } from './failure';
 import { type BuildEnvironment, IDE, type StartIDE } from './IDE';
 import { useText } from './i18n';
 import { BackLargeIcon, ChatIcon, CodeIcon, ForwardIcon, LessonIcon, PageIcon, PanelIcon, TasksIcon } from './icons';
@@ -402,7 +402,7 @@ export function Lesson({
         } catch (error) {
             setAsking(null);
             again();
-            setFailure(error instanceof TutorBusy ? t.lesson.busy : t.lesson.askFailed);
+            setFailure(failureOf(error, t, { busy: t.lesson.busy, failed: t.lesson.askFailed }));
         } finally {
             busy.current = false;
         }

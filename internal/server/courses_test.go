@@ -56,7 +56,7 @@ func newTutorOf(t *testing.T, ctx context.Context, store *course.Store, p provid
 func courses(t *testing.T) (http.Handler, *course.Store) {
 	t.Helper()
 	tu := newTutor(t, context.Background(), &fake.Provider{})
-	return Handler(tu, testEnv(), testIDE(), testSettings()), tu.Store()
+	return signedIn(tu, testEnv(), testIDE(), testSettings()), tu.Store()
 }
 
 // post sends the body to /api/courses as the page of gradus does, with the headers given on top.
@@ -249,7 +249,7 @@ func TestAFaultOfTheDiskIsSaid(t *testing.T) {
 		t.Fatal(err)
 	}
 	var failure struct{ Error string }
-	handler := Handler(newTutorIn(t, context.Background(), course.NewStore(dir), &fake.Provider{}), testEnv(), testIDE(), testSettings())
+	handler := signedIn(newTutorIn(t, context.Background(), course.NewStore(dir), &fake.Provider{}), testEnv(), testIDE(), testSettings())
 	answer(t, post(t, handler, `{"request": "Go"}`, nil), http.StatusInternalServerError, &failure)
 	if !strings.Contains(failure.Error, "folder of courses") {
 		t.Errorf("the error is %q", failure.Error)
@@ -291,7 +291,7 @@ func ended(t *testing.T, tu *tutor.Tutor, id string, call int64) {
 
 func TestAMessageIsSentToTheTutor(t *testing.T) {
 	tu := newTutor(t, context.Background(), &fake.Provider{Events: []provider.Event{provider.Message{Text: "Привет"}}})
-	handler := Handler(tu, testEnv(), testIDE(), testSettings())
+	handler := signedIn(tu, testEnv(), testIDE(), testSettings())
 	var created course.Course
 	answer(t, post(t, handler, `{"request": "Go"}`, nil), http.StatusCreated, &created)
 	ended(t, tu, created.ID, 2)
@@ -308,7 +308,7 @@ func TestAMessageThatIsNotOneIsRefused(t *testing.T) {
 	hold := make(chan struct{})
 	ctx, cancel := context.WithCancel(context.Background())
 	tu := newTutor(t, ctx, &fake.Provider{Hold: hold})
-	handler := Handler(tu, testEnv(), testIDE(), testSettings())
+	handler := signedIn(tu, testEnv(), testIDE(), testSettings())
 	created, err := tu.Store().Create("Go")
 	if err != nil {
 		t.Fatal(err)

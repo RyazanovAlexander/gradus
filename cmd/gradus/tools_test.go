@@ -30,6 +30,7 @@ import (
 	"github.com/RyazanovAlexander/gradus/internal/provider"
 	"github.com/RyazanovAlexander/gradus/internal/provider/fake"
 	"github.com/RyazanovAlexander/gradus/internal/route"
+	"github.com/RyazanovAlexander/gradus/internal/token"
 	"github.com/RyazanovAlexander/gradus/internal/toolset"
 	"github.com/RyazanovAlexander/gradus/internal/tutor"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
@@ -45,6 +46,10 @@ func newCourse(t *testing.T, confirmed bool) (string, int64) {
 	t.Cleanup(func() { builtin = saved })
 	builtin = kittest.Kits(t)
 	store := course.NewStore(t.TempDir())
+	defer store.Close()
+	if _, err := token.Load(store.Dir(), t.Errorf); err != nil {
+		t.Fatal(err)
+	}
 	created, err := store.Create("Go")
 	if err != nil {
 		t.Fatal(err)
@@ -184,7 +189,14 @@ func chat() []string {
 }
 
 func TestTheSubcommandServesTheToolsOfTheChat(t *testing.T) {
-	s := serve(t, serverArgs(newCourse(t, false)))
+	folder, call := newCourse(t, false)
+	// The gradus that calls the model has the course, and its server, another process, reads it all the same.
+	store := course.NewStore(filepath.Dir(folder))
+	defer store.Close()
+	if _, err := store.Take(filepath.Base(folder)); err != nil {
+		t.Fatal(err)
+	}
+	s := serve(t, serverArgs(folder, call))
 	want := append(chat(), draft.ReadName, draft.WriteName, draft.ShowName)
 	slices.Sort(want)
 	if names := s.tools(); !slices.Equal(names, want) {
@@ -208,7 +220,8 @@ func TestTheSubcommandServesTheToolsOfTheChat(t *testing.T) {
 // one, a lesson opens on the route so changed, a file is written into its folder, and a verdict
 // closes it: the server keeps what the call did in its memory.
 func TestTheToolsOfACallShareItsRoute(t *testing.T) {
-	s := serve(t, serverArgs(newCourse(t, true)))
+	folder, call := newCourse(t, true)
+	s := serve(t, serverArgs(folder, call))
 	want := append(chat(), route.Name, lesson.Name, lesson.VerdictName, pages.Name, finish.Name, workspace.WriteName, workspace.ReadName, workspace.RunName)
 	slices.Sort(want)
 	if names := s.tools(); !slices.Equal(names, want) {
@@ -230,6 +243,19 @@ func TestTheToolsOfACallShareItsRoute(t *testing.T) {
 	if text, failed := s.call(workspace.WriteName, `{"path":"one/main.go","content":"package one"}`); failed {
 		t.Errorf("write_file in the lesson gave %q", text)
 	}
+	// What the learner wrote over it since stays until the call has read it.
+	if err := os.WriteFile(filepath.Join(course.WorkspacePath(folder), "one", "main.go"), []byte("package learner"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if text, failed := s.call(workspace.WriteName, `{"path":"one/main.go","content":"package two"}`); !failed || !strings.Contains(text, "has changed since") {
+		t.Errorf("write_file over the learner's edit gave %q, %v", text, failed)
+	}
+	if text, failed := s.call(workspace.ReadName, `{"path":"one/main.go"}`); failed || !strings.HasSuffix(text, "\npackage learner") {
+		t.Errorf("read_file gave %q, %v", text, failed)
+	}
+	if text, failed := s.call(workspace.WriteName, `{"path":"one/main.go","content":"package two"}`); failed {
+		t.Errorf("write_file once the file is read gave %q", text)
+	}
 	// A verdict on a run the call never ran is refused; one on none is kept, judged, and closes the
 	// lesson for the call's later writes.
 	if text, failed := s.call(lesson.VerdictName, `{"passed":true,"runs":["run-0123456789abcdef"]}`); !failed || !strings.Contains(text, "no run of this call") {
@@ -242,6 +268,108 @@ func TestTheToolsOfACallShareItsRoute(t *testing.T) {
 		t.Errorf("write_file after the verdict gave %q, %v", text, failed)
 	}
 	s.end()
+}
+
+// turn sends the calls of one turn at once, as an engine may, and gives the result of each, in the order
+// of the calls.
+func (s *session) turn(calls []widget.ToolCall) []widget.Result {
+	s.t.Helper()
+	var lines strings.Builder
+	first := s.id + 1
+	for _, call := range calls {
+		s.id++
+		lines.WriteString(`{"jsonrpc":"2.0","id":` + strconv.Itoa(s.id) + `,"method":"tools/call","params":{"name":"` + call.Name + `","arguments":` + string(call.Input) + "}}\n")
+	}
+	sent := make(chan error, 1)
+	go func() {
+		_, err := io.WriteString(s.stdin, lines.String())
+		sent <- err
+	}()
+	results := make([]widget.Result, len(calls))
+	for range calls {
+		if !s.replies.Scan() {
+			s.t.Fatalf("no reply; stderr: %s", s.stderr.String())
+		}
+		var reply struct {
+			ID     int
+			Result struct {
+				IsError bool `json:"isError"`
+				Content []struct{ Text string }
+			}
+		}
+		if err := json.Unmarshal(s.replies.Bytes(), &reply); err != nil || len(reply.Result.Content) != 1 {
+			s.t.Fatalf("the reply is %s: %v", s.replies.Text(), err)
+		}
+		results[reply.ID-first] = widget.Result{Text: reply.Result.Content[0].Text, Failed: reply.Result.IsError}
+	}
+	if err := <-sent; err != nil {
+		s.t.Fatal(err)
+	}
+	return results
+}
+
+// TestTheToolsOfOneTurnActInTheOrderOfTheirCalls: of two lessons opened in one turn the later is the open
+// one, for the files and the verdicts of that turn as for the journal read after it.
+func TestTheToolsOfOneTurnActInTheOrderOfTheirCalls(t *testing.T) {
+	calls := []widget.ToolCall{
+		{Name: route.Name, Input: json.RawMessage(`{"reason":"r","add":[{"node":"a","title":"A"},{"node":"b","title":"B"}]}`)},
+		{Name: lesson.Name, Input: json.RawMessage(`{"node":"a","title":"T","dir":"one","theory":"Т","task":"З"}`)},
+		{Name: lesson.Name, Input: json.RawMessage(`{"node":"b","title":"T","dir":"two","theory":"Т","task":"З","steps":["1","2","3"]}`)},
+		{Name: workspace.WriteName, Input: json.RawMessage(`{"path":"two/main.go","content":"package two"}`)},
+		{Name: lesson.VerdictName, Input: json.RawMessage(`{"passed":true,"runs":[]}`)},
+		{Name: lesson.VerdictName, Input: json.RawMessage(`{"passed":false,"runs":[]}`)},
+	}
+	// Were the calls run at once, a round might still go well.
+	for round := range 15 {
+		folder, call := newCourse(t, true)
+		s := serve(t, serverArgs(folder, call))
+		results := s.turn(calls)
+		s.end()
+		for i, result := range results {
+			if result.Failed {
+				t.Fatalf("round %d: the call %d, %s, gave %q", round, i, calls[i].Name, result.Text)
+			}
+		}
+		for i, want := range map[int]string{4: "The task is done; the task 2 is current.", 5: "The task stays current."} {
+			if text := results[i].Text; !strings.Contains(text, `in the folder "two"`) || !strings.HasSuffix(text, want) {
+				t.Fatalf("round %d: the verdict %d gave %q, want one on the second lesson that ends %q", round, i, text, want)
+			}
+		}
+		// The journal as gradus writes it: the calls of the turn, then their results.
+		store := course.NewStore(filepath.Dir(folder))
+		id := filepath.Base(folder)
+		seqs := make([]int64, len(calls))
+		for i, c := range calls {
+			c.Call = call
+			entry, err := store.Append(id, journal.Model, widget.TypeTool, c)
+			if err != nil {
+				t.Fatal(err)
+			}
+			seqs[i] = entry.Seq
+		}
+		for i, result := range results {
+			result.Call, result.Tool = call, seqs[i]
+			if _, err := store.Append(id, journal.Gradus, widget.TypeResult, result); err != nil {
+				t.Fatal(err)
+			}
+		}
+		entries, err := store.Entries(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		store.Close()
+		graph, err := route.Read(entries)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lessons, err := lesson.Read(entries, graph)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if open, ok := lessons.Named(seqs[2], 2); ok != nil || open.Dir != "two" {
+			t.Fatalf("round %d: the journal has %+v open, %v, want the second lesson on its second task", round, open, ok)
+		}
+	}
 }
 
 // TestTheSubcommandOffersNoKitOfTheLearnersOwn: gradus mcp finds the learner's own kits beside the
@@ -427,6 +555,8 @@ func TestTheDraftOfAKitIsWrittenAlikeByTheSubcommandAndInGradus(t *testing.T) {
 
 // ranContainers keep the commands run in them, each with its kit.
 type ranContainers struct{ ran []string }
+
+func (c *ranContainers) Rekit(string, string) {}
 
 func (c *ranContainers) Exec(_ context.Context, _ string, kit kits.Kit, _, _ string, argv []string, _ time.Duration) (container.Result, error) {
 	c.ran = append(c.ran, kit.ID+" "+strings.Join(argv, " "))

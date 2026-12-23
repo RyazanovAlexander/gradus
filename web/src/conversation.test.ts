@@ -31,6 +31,7 @@ import {
     shareOf,
     turnAfter,
     turnsOf,
+    verdictExecuted,
     verdictFolder,
     verdictTask,
     writesKits,
@@ -486,6 +487,7 @@ describe('advice', () => {
             'rate-limited',
             'unreachable',
             'stopped',
+            'interrupted',
             'failed',
         ];
         const said = outcomes.map((outcome) => advice(outcome, false, ru));
@@ -501,15 +503,18 @@ describe('advice', () => {
         );
     });
 
-    it('asks for nothing shorter of a call cut short once it had written a draft of a kit', () => {
-        for (const [say, shorter, goOn] of [
-            [ru, 'короче', '«Продолжай»'],
-            [en, 'shorter', '“Go on”'],
+    it('says of a call cut short that what it did is saved, the draft of a kit by its name, and how to go on', () => {
+        for (const [say, shorter, saved, goOn] of [
+            [ru, 'короче', 'сохранилось', '«Продолжай»'],
+            [en, 'shorter', 'is saved', '“Go on”'],
         ] as const) {
             for (const outcome of ['turns', 'timeout']) {
-                expect(advice(outcome, false, say)).toContain(shorter);
-                expect(advice(outcome, true, say)).not.toContain(shorter);
-                expect(advice(outcome, true, say)).toContain(goOn);
+                for (const drafted of [false, true]) {
+                    expect(advice(outcome, drafted, say)).not.toContain(shorter);
+                    expect(advice(outcome, drafted, say)).toContain(goOn);
+                }
+                expect(advice(outcome, false, say)).toContain(saved);
+                expect(advice(outcome, true, say)).not.toBe(advice(outcome, false, say));
             }
             expect(advice('turns', true, say)).not.toBe(advice('timeout', true, say));
             // Another end is said as it is without a draft.
@@ -888,6 +893,38 @@ describe('a check of a lesson', () => {
         expect(run([...withTasks, entry(13, 'lesson.skipped', { lesson: 7 }, 'learner')]).skipped).toEqual([7]);
     });
 
+    it('reads whether a verdict was checked by a run from its result, and by its runs when it does not say', () => {
+        const head = 'The verdict is kept on the lesson in the folder ';
+        expect(verdictExecuted(`${head}"a": the solution is right, executed. The lesson is closed.`)).toBe(true);
+        expect(verdictExecuted(`${head}"a \\" b", on its task 1 of 2: the solution is wrong, judged. The`)).toBe(false);
+        expect(verdictExecuted('The verdict is kept: the solution is right, executed. The lesson is closed.')).toBe(
+            true,
+        );
+        expect(verdictExecuted(`${head}": the solution is right, executed.": the solution is right, judged. T`)).toBe(
+            false,
+        );
+        for (const none of ['The verdict is kept', `${head}a: the solution is right, judged.`, 'No verdict is given']) {
+            expect(verdictExecuted(none)).toBeNull();
+        }
+        const named = (runs: string[], text: string) =>
+            keptVerdict(
+                run([
+                    ...checked,
+                    entry(19, 'call.tool', { call: 14, name: 'give_verdict', input: { passed: true, runs } }, 'model'),
+                    entry(20, 'call.result', { call: 14, tool: 19, text, failed: false }),
+                ]),
+                19,
+            )?.executed;
+        // A run of a command that only reads is named, and checks nothing.
+        expect(named(['run-0a'], `${head}"lessons/01": the solution is right, judged. The lesson is closed.`)).toBe(
+            false,
+        );
+        expect(named(['run-0a'], `${head}"lessons/01": the solution is right, executed. The lesson is closed.`)).toBe(
+            true,
+        );
+        expect([named(['run-0a'], 'The verdict is kept'), named([], 'The verdict is kept')]).toEqual([true, false]);
+    });
+
     it('reads the task of a verdict from its result', () => {
         const head = 'The verdict is kept on the lesson in the folder ';
         expect(verdictTask(`${head}"a", on its task 2 of 3: the solution is right, executed.`)).toEqual({
@@ -1019,6 +1056,7 @@ describe('a check of a lesson', () => {
             passed: true,
             runs: ['run-0b', 'run-0a'],
             kept: true,
+            executed: true,
             lesson: 7,
             task: 0,
             of: 0,

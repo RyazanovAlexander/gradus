@@ -50,10 +50,10 @@ learner's code — the shape of an answer, a tool called with arguments that par
 retrieved, an evaluation counted —, not how clever the model is: Qwen3-0.6B is far weaker than the
 models behind the APIs, gets facts wrong and follows a long instruction loosely, and a lesson that
 shows its failures says which are of a small model and which of language models at all.
-The chat and the theory of a lesson in gradus draw Markdown with no formulas: `$p_j$` and
-`$$…$$` stay as they are written. A formula there reads as code or as text in Unicode —
-softmax(z)ⱼ = exp(zⱼ) / Σₖ exp(zₖ), −log p_y —, and a derivation of several lines lies better on a
-page of the lesson (`show_page`), where the browser draws MathML, `<math>…</math>`, with no script.
+The chat, the theory and the tasks of a lesson in gradus draw formulas in LaTeX: `$p_j$` within a line,
+`$$…$$` on lines of their own. The column of the chat is narrow: a formula wider than it scrolls
+sideways. On a page of the lesson (`show_page`) the browser draws MathML, `<math>…</math>`, with no
+script.
 A head of attention weighing the tokens before it, a token sampled from the distribution as the
 temperature changes it, a text split by byte-pair merges, the loss falling as a model trains are
 mechanisms better seen in motion, on a page of the lesson (`show_page`), than in one picture.

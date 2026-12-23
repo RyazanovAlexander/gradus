@@ -301,13 +301,35 @@ describe('shippedPackages', () => {
             },
         };
         expect(shippedPackages(lock)).toEqual([
-            { path: 'node_modules/nolicense', name: 'nolicense', version: '1.0.0', license: '' },
-            { path: 'node_modules/optional', name: 'optional', version: '1.0.0', license: 'ISC' },
-            { path: 'node_modules/b/node_modules/react', name: 'react', version: '18.0.0', license: 'MIT' },
-            { path: 'node_modules/react', name: 'react', version: '19.0.0', license: 'MIT' },
-            { path: 'node_modules/react-dom', name: 'react-dom', version: '19.0.0', license: 'MIT' },
+            { path: 'node_modules/nolicense', name: 'nolicense', version: '1.0.0', license: '', optional: false },
+            { path: 'node_modules/optional', name: 'optional', version: '1.0.0', license: 'ISC', optional: true },
+            {
+                path: 'node_modules/b/node_modules/react',
+                name: 'react',
+                version: '18.0.0',
+                license: 'MIT',
+                optional: false,
+            },
+            { path: 'node_modules/react', name: 'react', version: '19.0.0', license: 'MIT', optional: false },
+            { path: 'node_modules/react-dom', name: 'react-dom', version: '19.0.0', license: 'MIT', optional: false },
         ]);
         expect(shippedPackages({})).toEqual([]);
+    });
+
+    it('are optional when every package of that name and version is', () => {
+        const x = { version: '1.0.0', license: 'MIT' };
+        const optional = (packages: NonNullable<Lock['packages']>) =>
+            shippedPackages({ packages }).map((pkg) => pkg.optional);
+        const always = { 'node_modules/b/node_modules/x': x };
+        const some = { 'node_modules/a/node_modules/x': { ...x, optional: true } };
+        const both = { 'node_modules/c/node_modules/x': { ...x, devOptional: true } };
+        expect(optional({ ...some, ...both })).toEqual([true]);
+        expect(shippedPackages({ packages: { ...some, ...always } })).toMatchObject([
+            { path: 'node_modules/b/node_modules/x', optional: false },
+        ]);
+        expect(shippedPackages({ packages: { ...always, ...some } })).toMatchObject([
+            { path: 'node_modules/b/node_modules/x', optional: false },
+        ]);
     });
 
     it('keep the path found first of a name and version found twice', () => {

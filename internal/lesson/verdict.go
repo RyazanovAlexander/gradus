@@ -129,8 +129,8 @@ func SaySkipped(s Skipped) string {
 // what gradus does with it, nothing of how to verify.
 const verdictDescription = "Give the verdict on the solution of the open lesson: passed, whether it is right, and " +
 	"runs, the ids of the runs of this call of yours it rests on, as the results of run say them, each run in the " +
-	"lesson's folder or below it. gradus marks the verdict: executed when it names runs, judged when it names " +
-	"none. On a lesson opened with steps, its tasks, the verdict is on the current task: one that it is right marks " +
+	"lesson's folder or below it. gradus marks the verdict: executed when it names a run of a command that checks, " +
+	"judged when it names none, or only runs of commands that only read, as run says of them. On a lesson opened with steps, its tasks, the verdict is on the current task: one that it is right marks " +
 	"it done and makes the next one current, and on the last one closes the lesson; one that it is wrong leaves it " +
 	"current. On a lesson of no steps, a verdict that the solution is right closes the lesson; one that it is wrong " +
 	"leaves it open. What you say of it is your words. With no lesson open, or an id that is no run of this call or " +
@@ -205,12 +205,22 @@ func readVerdictBy(s *schema.Schema, raw json.RawMessage) (verdictInput, error) 
 	return in, err
 }
 
-// markOf is the mark of a verdict that names the runs: the runs are checked already.
-func markOf(in verdictInput) route.Verdict {
-	if len(in.Runs) > 0 {
-		return route.Verdict{Passed: in.Passed, Mark: route.Executed}
+// markOf is the mark of a verdict: executed when a run it names checked the solution, else judged.
+func markOf(checked bool) string {
+	if checked {
+		return route.Executed
 	}
-	return route.Verdict{Passed: in.Passed, Mark: route.Judged}
+	return route.Judged
+}
+
+// keptMark is the mark of a verdict the journal holds, whose result is result: the one the result says,
+// since the runs it names do not say whether their commands only read, and the kit's list may say it
+// otherwise by now; of a result that says none, by whether the verdict names runs.
+func keptMark(in verdictInput, result string) string {
+	if mark, ok := VerdictMark(result); ok {
+		return mark
+	}
+	return markOf(len(in.Runs) > 0)
 }
 
 // VerdictTool is give_verdict on these lessons: its schema, and its Run, which checks the verdict
@@ -269,23 +279,50 @@ func (j judged) say() string {
 	return fmt.Sprintf("%s%s"+onTask+" the solution is %s, %s. %s", keptOn, plain(j.dir), j.task, j.of, right, j.Mark, after)
 }
 
-// keptOn begins the result of a verdict kept, before the folder of its lesson as a string of JSON.
-const keptOn = "The verdict is kept on the lesson in the folder "
+// keptOn begins the result of a verdict kept, before the folder of its lesson as a string of JSON;
+// keptBare begins that of an earlier gradus, which named no folder.
+const (
+	keptOn   = "The verdict is kept on the lesson in the folder "
+	keptBare = "The verdict is kept: "
+)
+
+// afterFolder is the result of a verdict kept after the folder it names, and the folder; not ok for one
+// that names none.
+func afterFolder(result string) (dir, after string, ok bool) {
+	rest, ok := strings.CutPrefix(result, keptOn)
+	if !ok {
+		return "", "", false
+	}
+	decoder := json.NewDecoder(strings.NewReader(rest))
+	if decoder.Decode(&dir) != nil {
+		return "", "", false
+	}
+	return dir, rest[decoder.InputOffset():], true
+}
+
+// VerdictMark is the mark the result of a verdict kept says, executed or judged, whether it names the
+// folder of its lesson or, an earlier gradus's, does not.
+func VerdictMark(result string) (string, bool) {
+	_, after, ok := afterFolder(result)
+	if !ok {
+		if after, ok = strings.CutPrefix(result, keptBare); !ok {
+			return "", false
+		}
+	}
+	// After the folder, or the task, comes "the solution is right, executed. …".
+	_, after, _ = strings.Cut(after, "the solution is ")
+	_, after, _ = strings.Cut(after, ", ")
+	mark, _, _ := strings.Cut(after, ".")
+	return mark, mark == route.Executed || mark == route.Judged
+}
 
 // VerdictFolder is the folder of the lesson, relative to the workspace, with slashes, that the
 // result of a verdict kept names: a folder is one lesson's alone (entry 32), so it ties the verdict
 // to its lesson whatever the order of the results in the journal. A result written by an earlier
 // gradus names none.
 func VerdictFolder(result string) (string, bool) {
-	rest, ok := strings.CutPrefix(result, keptOn)
-	if !ok {
-		return "", false
-	}
-	var dir string
-	if err := json.NewDecoder(strings.NewReader(rest)).Decode(&dir); err != nil {
-		return "", false
-	}
-	return dir, true
+	dir, _, ok := afterFolder(result)
+	return dir, ok
 }
 
 // judge checks the verdict the input gives and keeps it on the open lesson, whose folder it gives,
@@ -304,6 +341,7 @@ func (l *Lessons) judge(raw json.RawMessage, ran func(string) (workspace.Run, bo
 	if !ok {
 		return judged{}, errors.New("no lesson is open, and a verdict is on the open lesson's solution")
 	}
+	checked := false
 	for _, id := range in.Runs {
 		var run workspace.Run
 		ok := false
@@ -316,8 +354,9 @@ func (l *Lessons) judge(raw json.RawMessage, ran func(string) (workspace.Run, bo
 		case run.Dir != open.Dir && !workspace.Within(open.Dir, run.Dir):
 			return judged{}, fmt.Errorf("the run %s ran in %q, not in the open lesson's folder, %q", id, run.Dir, open.Dir)
 		}
+		checked = checked || !run.Reads
 	}
-	j := judged{Verdict: markOf(in), dir: open.Dir}
+	j := judged{Verdict: route.Verdict{Passed: in.Passed, Mark: markOf(checked)}, dir: open.Dir}
 	if task := l.progress.Task(); task > 0 {
 		j.task, j.of = task, len(open.Steps)
 	}

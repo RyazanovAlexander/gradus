@@ -28,27 +28,35 @@ import (
 )
 
 // What follows runs a fake docker: a shell script with no daemon, which writes each of its calls
-// down. Its `docker ps` lists what the file ps holds; `stop` ends the container's program; `run` writes its arguments down, copies the
+// down. Its `docker ps` lists what the file ps holds, or, with none, what `run` made, though it failed later, and nothing removed, its name for its id; `stop` ends the container's program; `run` writes its arguments down, copies the
 // profile of seccomp it is given into the file seccomp, or fails with what the file run-fails
 // holds; `wait` waits until the container is removed, 137, or until the test writes its exit code
-// into exit-<name>; `logs` gives the file logs; `info` gives the memory the file info holds, 8 GiB
-// with none, or fails with what info-fails holds; `exec` runs exec.sh of the folder, which the test
+// into exit-<name>; `logs` gives the file logs; `info` gives the file info, a Docker of
+// 8 GiB that holds every limit with none, or fails with what info-fails holds; `exec` runs exec.sh of the folder, which the test
 // writes.
 
 const fakeScript = `#!/bin/sh
 dir='%s'
 echo "$*" >> "$dir/calls"
+if [ "$1" = run ]; then
+    prev=; for a in "$@"; do
+        [ "$prev" = --name ] && name="$a"; prev="$a"
+        case "$a" in io.gradus.pid=*) pid="${a#io.gradus.pid=}" ;; esac
+    done
+    rm -f "$dir/gone-$name" "$dir/exit-$name"
+    grep -qs 'already in use' "$dir/run-fails" || echo "$pid" > "$dir/made-$name"
+fi
 case "$1" in
-ps) cat "$dir/ps" 2>/dev/null ;;
-rm) shift; shift; shift; for n in "$@"; do echo "$n" >> "$dir/removed"; touch "$dir/gone-$n"; done ;;
+ps) cat "$dir/ps" 2>/dev/null || for made in "$dir"/made-*; do
+        if [ -f "$made" ]; then echo "${made##*/made-} running $(cat "$made")"; fi
+    done ;;
+rm) shift; shift; shift; for n in "$@"; do echo "$n" >> "$dir/removed"; rm -f "$dir/made-$n"; touch "$dir/gone-$n"; done ;;
 info)
     if [ -f "$dir/info-fails" ]; then cat "$dir/info-fails" >&2; exit 1; fi
-    cat "$dir/info" 2>/dev/null || echo 8589934592 ;;
+    cat "$dir/info" 2>/dev/null || echo '{"MemTotal":8589934592,"MemoryLimit":true,"SwapLimit":true,"PidsLimit":true}' ;;
 volume) echo "$3" ;;
 stop) echo "$4" >> "$dir/stopped"; touch "$dir/gone-$4" ;;
 run)
-    prev=; for a in "$@"; do [ "$prev" = --name ] && name="$a"; prev="$a"; done
-    rm -f "$dir/gone-$name" "$dir/exit-$name"
     printf '%%s\n' "$@" > "$dir/run-args"
     for a in "$@"; do case "$a" in seccomp=*) cp "${a#seccomp=}" "$dir/seccomp" ;; esac; done
     if [ -f "$dir/run-fails" ]; then cat "$dir/run-fails" >&2; exit 125; fi
@@ -350,6 +358,9 @@ func TestAContainerIsStartedAsTheDecisionSays(t *testing.T) {
 		"--tmpfs", "/home/coder:rw,nosuid,nodev,size=256m,uid=1000,gid=1000,mode=0700",
 		"--tmpfs", "/run/ide:rw,nosuid,nodev,size=256m,uid=1000,gid=1000,mode=0700",
 		"--mount", `type=bind,"source=` + strings.ReplaceAll(folder, `"`, `""`) + `",target=/workspace`,
+		"--tmpfs", "/workspace/.vscode:ro,noexec,nosuid,nodev,size=4k,mode=0555",
+		// The key of the course's IDE stays out of its terminal.
+		"--env", "VSCODE_PROXY_URI=/proxy/{{port}}/",
 		"--mount", "type=volume,source=gradus-cache-1000-beads,target=/cache",
 		testTag,
 	}
@@ -452,22 +463,32 @@ func TestAContainerWidensWhatItsKitNames(t *testing.T) {
 }
 
 // A docker that cannot read the profile, or a machine of Docker with no /dev/net/tun, fails docker
-// run: the crash says which, and what to do, beside Docker's own words.
+// run: the crash says which, and what to do, beside Docker's own words; and of the profile it has the
+// cause, by which the screen says it, as a daemon that refuses the profile it was sent has not.
 func TestAWideningDockerRefusesIsSaid(t *testing.T) {
-	for stderr, want := range map[string]string{
-		"docker: opening seccomp profile (/tmp/gradus-seccomp-1.json) failed: open /tmp/gradus-seccomp-1.json: no such file or directory":             "Docker's snap on Ubuntu",
-		`docker: Error response from daemon: error gathering device information while adding custom device "/dev/net/tun": no such file or directory`: "modprobe tun",
+	for _, test := range []struct{ stderr, want, cause string }{
+		{"docker: opening seccomp profile (/tmp/gradus-seccomp-1.json) failed: open /tmp/gradus-seccomp-1.json: no such file or directory\n\nRun 'docker run --help' for more information", "start it with TMPDIR", CauseProfile},
+		{"docker: opening seccomp profile (/home/learner/.tmp/gradus-seccomp-1.json) failed: open /home/learner/.tmp/gradus-seccomp-1.json: permission denied", "Docker's snap on Ubuntu", CauseProfile},
+		{"docker: Error response from daemon: Decoding seccomp profile failed: invalid character", "the container did not start", ""},
+		{`docker: Error response from daemon: error gathering device information while adding custom device "/dev/net/tun": no such file or directory`, "modprobe tun", ""},
 	} {
 		m := manager(t, time.Minute)
 		release := m.Hold(testCourse)
-		m.docker.write("run-fails", stderr)
+		m.docker.write("run-fails", test.stderr)
 		kit := testKit
 		kit.Container.Widen = []kits.Widening{kits.Namespaces, kits.TUN}
 		if _, err := m.Start(context.Background(), testCourse, kit, t.TempDir()); err != nil {
 			t.Fatal(err)
 		}
-		if state := m.until(t, Crashed); !strings.Contains(state.Error, want) || !strings.Contains(state.Error, stderr) {
-			t.Errorf("the crash says %q, want %q and Docker's words", state.Error, want)
+		state := m.until(t, Crashed)
+		if !strings.Contains(state.Error, test.want) || !strings.Contains(state.Error, test.stderr) {
+			t.Errorf("the crash says %q, want %q and Docker's words", state.Error, test.want)
+		}
+		if state.Cause != test.cause || strings.Contains(state.Error, "snap") != (test.cause == CauseProfile) {
+			t.Errorf("the crash of %q has the cause %q and says %q, want the cause %q", test.stderr, state.Cause, state.Error, test.cause)
+		}
+		if said := strings.Join(state.Output, "\n"); test.cause != "" && said != strings.ReplaceAll(test.stderr, "\n\n", "\n") {
+			t.Errorf("Docker's words are kept as %q, want those of %q", said, test.stderr)
 		}
 		release()
 	}
@@ -495,7 +516,7 @@ func TestAProfileNotWrittenIsACrash(t *testing.T) {
 
 func TestNoContainerStartsWithoutTheImage(t *testing.T) {
 	m := manager(t, time.Minute)
-	for _, state := range []string{image.NoDocker, image.NoAccess, image.NotBuilt, image.Building, image.Failed} {
+	for _, state := range []string{image.NoDocker, image.NoAccess, image.Unsupported, image.NotBuilt, image.Building, image.Failed} {
 		m.images.set(image.State{State: state, Image: testTag})
 		got, err := m.Start(context.Background(), testCourse, testKit, t.TempDir())
 		if err != nil || got.State != state {
@@ -775,16 +796,18 @@ func TestAContainerThatDoesNotStartHasCrashed(t *testing.T) {
 }
 
 // A container is not started with no limit of memory: a daemon that does not say how much it has, or
-// says what is no number of bytes, is a crash, and no `docker run` runs; a start once it answers
+// says what gradus cannot read, is a crash, and no `docker run` runs; a start once it answers
 // starts the container.
 func TestAContainerWhoseMemoryDockerDoesNotSayHasCrashed(t *testing.T) {
 	for _, tc := range []struct {
 		name, file, content, want string
 	}{
 		{"fails", "info-fails", "Cannot connect to the Docker daemon", "Cannot connect to the Docker daemon"},
-		{"no number", "info", "<no value>", `"<no value>" of memory`},
-		{"nothing", "info", "0", "0 bytes of memory, too little"},
-		{"less than a mebibyte", "info", "1048575", "1048575 bytes of memory, too little"},
+		{"no JSON", "info", "<no value>", "what `docker info` could not be read from"},
+		{"nothing said", "info", `{"host":{"memTotal":8589934592}}`, "did not say, in `docker info`, how much memory"},
+		{"no word of a limit", "info", `{"MemTotal":8589934592,"MemoryLimit":true,"SwapLimit":true}`, "did not say, in `docker info`"},
+		{"nothing", "info", `{"MemTotal":0,"MemoryLimit":true,"SwapLimit":true,"PidsLimit":true}`, "0 bytes of memory, too little"},
+		{"less than a mebibyte", "info", `{"MemTotal":1048575,"MemoryLimit":true,"SwapLimit":true,"PidsLimit":true}`, "1048575 bytes of memory, too little"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			m := manager(t, time.Minute)
@@ -971,7 +994,7 @@ func TestTheContainersAGradusBeforeLeftAreRemoved(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := newFakeDocker(t)
-	f.write("ps", fmt.Sprintf("aaa %d\nbbb %d\nccc \nddd %d\n", ended.Process.Pid, running.Process.Pid, os.Getpid()))
+	f.write("ps", fmt.Sprintf("aaa running %d\nbbb running %d\nccc exited \nddd running %d\n", ended.Process.Pid, running.Process.Pid, os.Getpid()))
 	images := &fakeImages{state: image.State{State: image.Built, Image: testTag}, watchers: map[chan struct{}]struct{}{}}
 	ctx, cancel := context.WithCancel(context.Background())
 	m := NewManager(ctx, Config{Docker: f.cli, UID: 1000, GID: 1000, Images: images})
@@ -983,7 +1006,7 @@ func TestTheContainersAGradusBeforeLeftAreRemoved(t *testing.T) {
 	// Those of a gradus that ended, of none, and of this pid, which a gradus before had, go; that of
 	// a gradus that runs stays.
 	want := []string{
-		`ps --all --filter label=io.gradus.container=course --filter label=io.gradus.uid=1000 --format {{.ID}} {{.Label "io.gradus.pid"}}`,
+		`ps --all --filter label=io.gradus.container=course --filter label=io.gradus.uid=1000 --format {{.ID}} {{.State}} {{.Label "io.gradus.pid"}}`,
 		"rm --force --volumes aaa ccc ddd",
 	}
 	if got := f.lines("calls"); !slices.Equal(got, want) {
@@ -1041,22 +1064,123 @@ func TestADaemonThatDoesNotAnswerIsNotWaitedForever(t *testing.T) {
 	m.until(t, Crashed)
 }
 
-func TestAContainerOfTheCourseFromAnotherGradusIsSaid(t *testing.T) {
-	m := manager(t, time.Minute)
-	defer m.Hold(testCourse)()
-	m.docker.write("run-fails", `docker: Error response from daemon: Conflict. The container name "/gradus-course-1000-`+testCourse+`" is already in use by container "0123".`)
-	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
+// A container of the course's name gradus knows nothing of is left alone: one with none of its labels, or
+// one Docker does not say whose it is.
+func TestAContainerOfTheCoursesNameNobodyKnowsIsLeftAlone(t *testing.T) {
+	for _, tc := range []struct{ ps, said string }{
+		{"ps) cat", "a container gradus did not start has the name of this course's"},
+		{"ps) echo 'Cannot connect to the Docker daemon' >&2; exit 1; cat", "a container has the name of this course's already, and Docker did not say whose it is"},
+	} {
+		m := manager(t, time.Minute)
+		release := m.Hold(testCourse)
+		m.docker.script(strings.Replace(fmt.Sprintf(fakeScript, m.docker.dir), "ps) cat", tc.ps, 1))
+		m.docker.write("run-fails", `docker: Error response from daemon: Conflict. The container name "/gradus-course-1000-`+testCourse+`" is already in use by container "0123".`)
+		if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
+			t.Fatal(err)
+		}
+		if crashed := m.until(t, Crashed); !strings.HasPrefix(crashed.Error, tc.said) {
+			t.Errorf("the crash is %+v, want %q", crashed, tc.said)
+		}
+		release()
+		m.quit()
+		if err := m.Wait(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if removed := m.docker.lines("removed"); removed != nil {
+			t.Errorf("the containers removed are %q, want none", removed)
+		}
+	}
+}
+
+// Another gradus of the same folder of courses was killed while this one runs: its container has the name,
+// which the clean of this one's start could not find.
+func TestTheContainerOfAGradusKilledMeanwhileGivesItsName(t *testing.T) {
+	running := exec.Command("sleep", "30")
+	if err := running.Start(); err != nil {
 		t.Fatal(err)
 	}
-	if crashed := m.until(t, Crashed); !strings.HasPrefix(crashed.Error, "the container of this course runs already, started by another gradus of this user") {
-		t.Errorf("the crash is %+v", crashed)
+	t.Cleanup(func() {
+		_ = running.Process.Kill()
+		_ = running.Wait()
+	})
+	killed := exec.Command("true")
+	if err := killed.Run(); err != nil {
+		t.Fatal(err)
+	}
+	conflict := "docker: Error response from daemon: Conflict. The container name \"/" + Name(1000, testCourse) + "\" is already in use by container \"0123\"."
+	for _, tc := range []struct {
+		name  string
+		state string
+		pid   int
+		// freed says whether the removal of the container leaves its name.
+		freed bool
+		want  string
+		runs  int
+		said  string
+	}{
+		{"killed", "running", killed.Process.Pid, true, Running, 2, ""},
+		// The machine was started again, and another process has the pid of the gradus that is no more.
+		{"gone with the machine", "exited", running.Process.Pid, true, Running, 2, ""},
+		{"killed, its container staying", "running", killed.Process.Pid, false, Crashed, 2, "the container a gradus before left"},
+		{"alive", "running", running.Process.Pid, true, Crashed, 1, "the container of this course runs already, started by another gradus"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := manager(t, time.Minute)
+			defer m.Hold(testCourse)()
+			<-m.cleaned
+			if tc.freed {
+				m.docker.script(strings.Replace(fmt.Sprintf(fakeScript, m.docker.dir), "rm) ", "rm) case \"$*\" in *0123) rm -f \"$dir/run-fails\" ;; esac; ", 1))
+			}
+			m.docker.write("ps", fmt.Sprintf("0123 %s %d\n", tc.state, tc.pid))
+			m.docker.write("run-fails", conflict)
+			m.docker.write("logs", "a line of the other's\n")
+			if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
+				t.Fatal(err)
+			}
+			state := m.until(t, tc.want)
+			if tc.want == Crashed && !strings.HasPrefix(state.Error, tc.said) {
+				t.Errorf("the crash is %+v", state)
+			}
+			runs := 0
+			for _, call := range m.docker.lines("calls") {
+				if strings.HasPrefix(call, "run ") {
+					runs++
+				}
+			}
+			if runs != tc.runs {
+				t.Errorf("docker run ran %d times, want %d", runs, tc.runs)
+			}
+			if removed := slices.Contains(m.docker.lines("removed"), "0123"); removed != (tc.name != "alive") {
+				t.Errorf("the container of the other gradus was removed: %t", removed)
+			}
+			if tc.name == "alive" {
+				// It is another's until that gradus stops: neither read, nor removed by its name, at the crash or
+				// at the end of this one.
+				if state.Output != nil {
+					t.Errorf("the crash gives the log of another gradus's container: %q", state.Output)
+				}
+				m.quit()
+				if err := m.Wait(context.Background()); err != nil {
+					t.Fatal(err)
+				}
+				if removed := m.docker.lines("removed"); removed != nil {
+					t.Errorf("the containers removed are %q, want none", removed)
+				}
+			}
+			asked := "ps --all --filter label=io.gradus.container=course --filter label=io.gradus.uid=1000 --filter label=io.gradus.course=" + testCourse + " "
+			if !slices.ContainsFunc(m.docker.lines("calls"), func(call string) bool { return strings.HasPrefix(call, asked) }) {
+				t.Errorf("the calls are %q", m.docker.lines("calls"))
+			}
+		})
 	}
 }
 
 func TestAStopDuringARunThatIgnoresItsInterruptEndsInTime(t *testing.T) {
 	m := manager(t, time.Minute)
 	defer m.Hold(testCourse)()
-	// docker run that ignores Ctrl+C, and is killed only at docker.StopDelay.
+	// docker run that ignores Ctrl+C, and is killed only at docker.StopDelay; Docker lists a container of this
+	// gradus's each time it is asked.
+	m.docker.write("ps", fmt.Sprintf("%s created %d\n", Name(1000, testCourse), os.Getpid()))
 	stubborn := strings.Replace(fmt.Sprintf(fakeScript, m.docker.dir), "run)\n", "run)\n    trap '' INT; sleep 30\n", 1)
 	m.docker.script(stubborn)
 	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
@@ -1065,7 +1189,7 @@ func TestAStopDuringARunThatIgnoresItsInterruptEndsInTime(t *testing.T) {
 	time.Sleep(200 * time.Millisecond)
 	began := time.Now()
 	m.quit()
-	// Removed by its name at once, while docker run is interrupted.
+	// Removed at once, while docker run is interrupted.
 	m.removed(t, 1)
 	if elapsed := time.Since(began); elapsed > time.Second {
 		t.Errorf("the first removal came %v after the stop", elapsed)
@@ -1077,6 +1201,42 @@ func TestAStopDuringARunThatIgnoresItsInterruptEndsInTime(t *testing.T) {
 	}
 	// And again once docker run has ended, for one the daemon made meanwhile.
 	m.removed(t, 2)
+}
+
+// A stop while `docker run` runs, before it is known whose container has the name, removes this gradus's
+// alone: not another gradus's, nor one gradus did not start, which docker ps does not list.
+func TestAStopDuringTheRunLeavesTheContainerOfAnother(t *testing.T) {
+	for name, listed := range map[string]string{
+		"of another gradus":    fmt.Sprintf("0123 running %d\n", os.Getppid()),
+		"gradus did not start": "\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := manager(t, time.Minute)
+			defer m.Hold(testCourse)()
+			m.docker.write("ps", listed)
+			m.docker.script(strings.Replace(fmt.Sprintf(fakeScript, m.docker.dir), "run)\n", "run)\n    touch \"$dir/runs\"; sleep 30\n", 1))
+			if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
+				t.Fatal(err)
+			}
+			for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+				if _, err := os.Stat(filepath.Join(m.docker.dir, "runs")); err == nil {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatal("docker run does not run")
+				}
+			}
+			m.quit()
+			waiting, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if err := m.Wait(waiting); err != nil {
+				t.Fatal(err)
+			}
+			if removed := m.docker.lines("removed"); removed != nil {
+				t.Errorf("the containers removed are %q, want none", removed)
+			}
+		})
+	}
 }
 
 func TestACourseLeftIsForgotten(t *testing.T) {

@@ -86,6 +86,45 @@ describe('IDE, the cards of its states', () => {
         expect(card().getByText('Чат с тьютором работает и без IDE.')).not.toBeNull();
     });
 
+    it('says which limits Docker cannot hold, and has it asked again at the learner’s word', async () => {
+        const start = vi.fn<StartIDE>(async () => ({ status: 202, state: { state: 'starting' } }));
+        const { give } = renderIDE(
+            { state: 'no-limits', lacks: ['memory', 'pids'], error: 'Docker cannot' },
+            { start },
+        );
+        expect(heading().textContent).toBe('Docker не ограничивает контейнеры');
+        expect(card().getByText(/ни память контейнера, ни число процессов в нём/)).not.toBeNull();
+        expect(card().getByText(/контроллеры memory и pids ему здесь недоступны/)).not.toBeNull();
+        expect(card().getByText('docker info').tagName).toBe('CODE');
+        expect(card().queryByText('Docker cannot')).toBeNull();
+        expect(start).not.toHaveBeenCalled();
+        await act(async () => card().getByRole('button', { name: 'Проверить снова' }).click());
+        expect(start).toHaveBeenCalledExactlyOnceWith(id);
+
+        give({ state: 'no-limits', lacks: ['pids'] });
+        expect(card().getByText(/не может ограничить число процессов в контейнере/)).not.toBeNull();
+        expect(card().queryByText(/память/)).toBeNull();
+    });
+
+    it('says what stands in Docker’s place, and has it asked again at the learner’s word', async () => {
+        const start = vi.fn<StartIDE>(async () => ({
+            status: 409,
+            state: { state: 'unsupported', cause: 'rootless' },
+        }));
+        renderIDE({ state: 'unsupported', cause: 'podman', error: 'the docker program here is Podman’s' }, { start });
+        expect(heading().textContent).toBe('Вместо Docker здесь Podman');
+        expect(card().getByText(/gradus запускает его только в Docker/)).not.toBeNull();
+        expect(card().getByText('docker version').tagName).toBe('CODE');
+        expect(card().queryByText(/the docker program/)).toBeNull();
+        expect(start).not.toHaveBeenCalled();
+        await act(async () => card().getByRole('button', { name: 'Проверить снова' }).click());
+        expect(start).toHaveBeenCalledExactlyOnceWith(id);
+        // The answer finds another in its place.
+        expect(heading().textContent).toBe('Docker работает без прав root');
+        expect(card().getByText('docker context use default').tagName).toBe('CODE');
+        expect(card().getByRole('button', { name: 'Проверить снова' })).not.toBeNull();
+    });
+
     it('says what to do with no access to Docker, and that its group is root on the machine', () => {
         renderIDE({ state: 'no-access' });
         expect(heading().textContent).toBe('Нет доступа к Docker');
@@ -240,6 +279,28 @@ describe('IDE, the cards of its states', () => {
         give({ state: 'crashed', exitCode: 1 });
         expect(heading().textContent).toBe('Контейнер курса остановился');
         expect(card().getByText('Код урока цел: его файлы лежат в папке курса.')).not.toBeNull();
+    });
+
+    it('says of a Docker that does not see the temporary folder what to do, beside its words', () => {
+        const error = 'the docker program could not read the profile';
+        const said = 'docker: opening seccomp profile (/tmp/gradus-seccomp-1.json) failed';
+        const unseen: IDEState = { state: 'crashed', interface: 'code-server', error, output: [said] };
+        const { give } = renderIDE({ ...unseen, cause: 'profile' });
+        const text = card().getByText(/^Контейнер курса не запустился\. Docker не видит временную папку/);
+        expect(text.textContent).toMatch(/установленным из snap\.$/);
+        expect(card().getByText(said)).not.toBeNull();
+        expect(card().queryByText(error)).toBeNull();
+        expect(card().getByText('mkdir -p ~/gradus-tmp && TMPDIR=~/gradus-tmp gradus').tagName).toBe('CODE');
+        expect(card().getByRole('button', { name: 'Перезапустить' })).not.toBeNull();
+        give(unseen);
+        expect(card().getByText(error)).not.toBeNull();
+        expect(card().queryByText(/временную папку/)).toBeNull();
+        expect(ide().querySelector('code.ide-command')).toBeNull();
+        cleanup();
+        inEnglish();
+        renderIDE({ state: 'crashed', cause: 'profile' });
+        expect(ide().textContent).toContain('It is so with Docker installed as a snap.');
+        noRussianWords();
     });
 
     it('says the IDE starts while the container starts, and while the image is built', () => {
@@ -484,6 +545,23 @@ describe('IDE of a kit gradus may not use now', () => {
         expect(card().queryByText(/Dockerfile/)).toBeNull();
     });
 
+    it('says over an IDE that runs that Docker holds no limit of swap, beside what it says of the kit', () => {
+        const { give } = renderIDE({ ...runs, lacks: ['swap'] });
+        const strip = card().getByRole('status');
+        const swap =
+            'Docker на этой машине не ограничивает swap: программа, которой не хватит памяти контейнера, займёт его и может замедлить всю машину.';
+        expect(strip.textContent).toBe(swap);
+        expect(within(strip).queryByRole('link')).toBeNull();
+        expect(getComputedStyle(strip.querySelector('svg') as Element).stroke).toBe('rgb(242, 184, 102)');
+        expect(screen.getByTitle('IDE урока')).not.toBeNull();
+        give({ ...runs, lacks: ['swap'], why: 'unconfirmed' });
+        expect(strip.textContent).toBe(
+            `Набор курса ждёт подтверждения. IDE работает на версии, подтверждённой раньше, а тьютор пока не выполняет команды.Открыть набор${swap}`,
+        );
+        give(runs);
+        expect(strip.textContent).toBe('');
+    });
+
     it('says it over an IDE that runs, whose frame stays the same as the words come and go', async () => {
         const { give } = renderIDE(runs);
         const frame = screen.getByTitle('IDE урока') as HTMLIFrameElement;
@@ -594,6 +672,11 @@ describe('IDE in English', () => {
         const states: [IDEState, string][] = [
             [{ state: 'no-docker' }, 'Docker is needed'],
             [{ state: 'no-access' }, 'No access to Docker'],
+            [{ state: 'unsupported', cause: 'podman' }, 'Podman is here in place of Docker'],
+            [{ state: 'unsupported', cause: 'rootless' }, 'Docker runs without root'],
+            [{ state: 'no-limits', lacks: ['memory', 'pids'] }, 'Docker does not limit containers'],
+            [{ state: 'no-limits', lacks: ['memory'] }, 'Docker does not limit containers'],
+            [{ state: 'no-limits', lacks: ['pids'] }, 'Docker does not limit containers'],
             [{ state: 'not-built' }, 'Build the course’s environment'],
             [
                 {
@@ -639,6 +722,10 @@ describe('IDE in English', () => {
         expect(screen.getByRole('status').textContent).toBe(
             'The course’s kit waits to be confirmed. The IDE runs on the version confirmed earlier, and the tutor runs no commands for now.Open the kit',
         );
+        noRussianWords();
+        cleanup();
+        renderIDE({ state: 'running', address: `/ide/${id}/`, lacks: ['swap'] });
+        expect(screen.getByRole('status').textContent).toMatch(/^Docker on this machine does not limit swap: /);
         noRussianWords();
     });
 });
@@ -693,6 +780,13 @@ describe('IDE, a failure of a kit of the learner’s own', () => {
         renderIDE(broken, { telling: tutor() });
         expect(buttons()).toEqual(['Give it to the tutor', 'Build again', 'Put the earlier version back']);
         noRussianWords();
+    });
+
+    it('does not lay on the kit a start the machine kept back, though its example did not start either', () => {
+        const { exitCode: _, ...unread } = fallen;
+        renderIDE({ ...unread, cause: 'profile' }, { telling: tutor() });
+        expect(ide().textContent).toContain('Docker не видит временную папку');
+        expect(buttons()).toEqual(['Перезапустить']);
     });
 
     it('leaves a build of a kit of the binary its words and its one action', () => {

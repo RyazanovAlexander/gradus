@@ -6,7 +6,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 
-import { CourseNotFound, ServerError } from './api';
+import { CourseElsewhere, CourseNotFound, ServerError } from './api';
 import { CourseMenu, type DeleteCourse } from './CourseMenu';
 import { inEnglish, noRussianWords } from './languages.setup';
 import { markTheme } from './theme';
@@ -128,7 +128,8 @@ describe('The dialog that deletes a course', () => {
         ]) {
             await close(await openDialog());
             expect(screen.queryByRole('dialog')).toBeNull();
-            expect(document.activeElement).toBe(menuButton());
+            // Escape closes the dialog in the browser, which tells the page of it a moment later.
+            await vi.waitFor(() => expect(document.activeElement).toBe(menuButton()));
         }
         expect(remove).not.toHaveBeenCalled();
         expect(deleted).not.toHaveBeenCalled();
@@ -164,6 +165,25 @@ describe('The dialog that deletes a course', () => {
         });
         await userEvent.click(within(await openDialog()).getByRole('button', { name: 'Удалить' }));
         await vi.waitFor(() => expect(deleted).toHaveBeenCalledOnce());
+    });
+
+    it('says that another gradus has the course, and then only that the deletion failed', async () => {
+        const remove = vi
+            .fn<DeleteCourse>()
+            .mockRejectedValueOnce(new CourseElsewhere(409, 'elsewhere'))
+            .mockRejectedValueOnce(new ServerError(500, 'disk'));
+        const { deleted } = renderMenu(remove);
+        const dialog = await openDialog();
+        const press = () => userEvent.click(within(dialog).getByRole('button', { name: 'Удалить' }));
+        await press();
+        expect((await within(dialog).findByRole('alert')).textContent).toBe(
+            'Этот курс занят другим запущенным gradus. Продолжите там или остановите его (Ctrl+C) и попробуйте ещё раз.',
+        );
+        await press();
+        await vi.waitFor(() =>
+            expect(within(dialog).getByRole('alert').textContent).toBe('Не удалось удалить курс. Попробуйте ещё раз.'),
+        );
+        expect(deleted).not.toHaveBeenCalled();
     });
 
     it('says when the deletion failed, and may be asked again', async () => {

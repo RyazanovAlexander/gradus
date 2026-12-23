@@ -23,7 +23,7 @@ import (
 func pageCourse(t *testing.T) (http.Handler, func(name, input, text string, failed bool) int64, string, int64) {
 	t.Helper()
 	tu := newTutor(t, context.Background(), &fake.Provider{})
-	handler, store := Handler(tu, testEnv(), testIDE(), testSettings()), tu.Store()
+	handler, store := signedIn(tu, testEnv(), testIDE(), testSettings()), tu.Store()
 	id := routed(t, store)
 	opened := called(t, store, id, lesson.Name, `{"node":"memory","title":"тест падает","dir":"lessons/01","theory":"Т","task":"З"}`, false)
 	call := func(name, input, text string, failed bool) int64 {
@@ -62,6 +62,18 @@ func pageFor(t *testing.T, handler http.Handler, path, dest string) *http.Respon
 	return recorder.Result()
 }
 
+// framedPage asks for the path as a frame of gradus's page does, dest its Sec-Fetch-Dest, and follows
+// where it is led, to the address with the page's key, which it gives too.
+func framedPage(t *testing.T, handler http.Handler, path, dest string) (*http.Response, string) {
+	t.Helper()
+	led := pageFor(t, handler, path, dest)
+	to := led.Header.Get("Location")
+	if led.StatusCode != http.StatusSeeOther || !strings.HasPrefix(to, "/pages/") {
+		t.Fatalf("the frame at %s is %d and led to %q", path, led.StatusCode, to)
+	}
+	return pageFor(t, handler, to, dest), to
+}
+
 // headersAre fails unless the answer is 200 with each header given, alone.
 func headersAre(t *testing.T, response *http.Response, want map[string]string) {
 	t.Helper()
@@ -81,7 +93,8 @@ func TestAPageIsServedInItsSandboxToAFrame(t *testing.T) {
 	path := "/pages/" + id + "/" + strconv.FormatInt(seq, 10)
 
 	// To a frame, as the lesson's page asks: the page, sandboxed.
-	for _, response := range []*http.Response{pageFor(t, handler, path, "iframe"), pageFor(t, handler, path+"?framed", "iframe")} {
+	for _, address := range []string{path, path + "?framed", path + "?key=none"} {
+		response, _ := framedPage(t, handler, address, "iframe")
 		headersAre(t, response, map[string]string{
 			"Content-Type":            "text/html; charset=utf-8",
 			"Content-Security-Policy": "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; webrtc 'block'; frame-ancestors 'self'",
@@ -98,8 +111,49 @@ func TestAPageIsServedInItsSandboxToAFrame(t *testing.T) {
 			t.Errorf("the guard is not at the page's head: %q", body)
 		}
 	}
+	// However the address writes the number, the frame is led to the one gradus writes, once.
+	for _, written := range []string{"0", "+", "000"} {
+		response, to := framedPage(t, handler, "/pages/"+id+"/"+written+strconv.FormatInt(seq, 10)+"?a=b", "iframe")
+		if response.StatusCode != http.StatusOK || !strings.HasPrefix(to, path+"?a=b&key=") {
+			t.Errorf("the number after %q led to %s, which is %d", written, to, response.StatusCode)
+		}
+	}
 	// A browser that says no Sec-Fetch-Dest: gradus's frame asks with ?framed, and gets the page.
-	headersAre(t, pageFor(t, handler, path+"?framed", ""), map[string]string{"X-Frame-Options": "SAMEORIGIN"})
+	response, _ := framedPage(t, handler, path+"?framed", "")
+	headersAre(t, response, map[string]string{"X-Frame-Options": "SAMEORIGIN"})
+}
+
+// The sandbox makes the page another site to the browser, which sends no cookie when the page loads
+// itself anew: its own address lets it in, and into nothing else.
+func TestAPageLoadsItselfAnewWithNoCookie(t *testing.T) {
+	handler, call, id, _ := pageCourse(t)
+	path := func(seq int64) string { return "/pages/" + id + "/" + strconv.FormatInt(seq, 10) }
+	first := path(call(pages.Name, pageInput("Одна", "<p>1</p>"), shownText, false))
+	second := path(call(pages.Name, pageInput("Другая", "<p>2</p>"), shownText, false))
+	_, address := framedPage(t, handler, first, "iframe")
+	_, query, _ := strings.Cut(address, "?")
+	if strings.Contains(address, testToken.Secret()) {
+		t.Errorf("the page's address tells the token: %s", address)
+	}
+	anew := func(path string) *http.Response {
+		request := httptest.NewRequest(http.MethodGet, path, nil)
+		request.Host = "127.0.0.1:8158"
+		request.Header.Set("Sec-Fetch-Dest", "iframe")
+		request.Header.Set("Sec-Fetch-Site", "cross-site")
+		recorder := httptest.NewRecorder()
+		handler.(bringer).next.ServeHTTP(recorder, request)
+		return recorder.Result()
+	}
+	response := anew(address)
+	headersAre(t, response, map[string]string{"X-Frame-Options": "SAMEORIGIN"})
+	if body, _ := io.ReadAll(response.Body); string(body) != pages.Document("<p>1</p>") {
+		t.Errorf("the page loaded anew is %q", body)
+	}
+	for _, other := range []string{first, first + "?key=", second + "?" + query, "/courses?" + query, "/api/courses?" + query} {
+		if got := anew(other).StatusCode; got != http.StatusUnauthorized {
+			t.Errorf("%s with no cookie is %d, want 401", other, got)
+		}
+	}
 }
 
 func TestAPageOpenedInATabIsFramedByGradus(t *testing.T) {

@@ -9,10 +9,12 @@ package docker
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 )
@@ -25,8 +27,21 @@ const (
 	NoDocker Status = "no-docker"
 	// NoAccess is a daemon the learner may not reach: their user is not in Docker's group.
 	NoAccess Status = "no-access"
+	// Unsupported is one that answered and that gradus runs no container on, for the Cause of the probe
+	// (DECISIONS.md, entry 35).
+	Unsupported Status = "unsupported"
 	// OK is a daemon that answered.
 	OK Status = "ok"
+)
+
+// Why gradus runs no container on what answers.
+const (
+	// CausePodman is Podman in Docker's place: its own program by the name docker, or its service behind
+	// Docker's.
+	CausePodman = "podman"
+	// CauseRootless is a Docker whose daemon runs as the learner, not as root: the learner's uid in a
+	// container is another user's outside, who may not write in the course's workspace.
+	CauseRootless = "rootless"
 )
 
 // Timeout is how long a question to the daemon waits — a probe, or a look for an image —: one that
@@ -125,21 +140,26 @@ func (c CLI) Run(ctx context.Context, args ...string) ([]byte, error) {
 	return stdout.Bytes(), nil
 }
 
-// Probe is what a probe of Docker found, and, if it is not OK, what docker said.
+// Probe is what a probe of Docker found, and, if it is not OK, what docker said; of Unsupported, the cause,
+// and it in words.
 type Probe struct {
 	Status Status
+	Cause  string
 	Detail string
 }
 
 // Probe asks the daemon its version. No docker program, a daemon that does not answer in Timeout,
 // or one that answers with an error — what docker said is the detail — is NoDocker; one that
 // refuses the learner's user, whose socket says "permission denied", NoAccess. A probe whose ctx
-// ends first says so, not that the daemon did not answer.
+// ends first says so, not that the daemon did not answer. Podman in Docker's place, which answers too, is
+// Unsupported; a rootless Docker is not, since `docker version` does not tell it (Rootless).
 func (c CLI) Probe(ctx context.Context) Probe {
 	asked, cancel := context.WithTimeout(ctx, Timeout)
 	defer cancel()
-	_, err := c.Run(asked, "version", "--format", "{{.Server.Version}}")
+	out, err := c.Run(asked, "version", "--format", "{{json .}}")
 	switch failed := new(Error); {
+	case err == nil && isPodman(out):
+		return Probe{Status: Unsupported, Cause: CausePodman, Detail: "the docker program here is Podman's, or reaches Podman, and gradus runs the container of a course on Docker alone"}
 	case err == nil:
 		return Probe{Status: OK}
 	case ctx.Err() != nil:
@@ -153,6 +173,39 @@ func (c CLI) Probe(ctx context.Context) Probe {
 	default:
 		return Probe{Status: NoDocker, Detail: err.Error()}
 	}
+}
+
+// isPodman says whether what `docker version` gave, in JSON, is Podman's. Docker's program names Podman's
+// service among the components of its server, "Podman Engine"; Podman's own program names no component, and
+// calls the time it was built at BuiltTime, which Docker's calls BuildTime: measured on Podman 4.9.3 and 6.2.1
+// (DECISIONS.md, entry 35). An answer that cannot be read is not Podman's: the daemon answered.
+func isPodman(version []byte) bool {
+	var said struct {
+		Client struct{ BuiltTime string }
+		Server struct{ Components []struct{ Name string } }
+	}
+	if err := json.Unmarshal(version, &said); err != nil {
+		return false
+	}
+	return said.Client.BuiltTime != "" || slices.ContainsFunc(said.Server.Components, func(c struct{ Name string }) bool { return c.Name == "Podman Engine" })
+}
+
+// RootlessDetail says CauseRootless in words.
+const RootlessDetail = "Docker here is rootless: the learner's uid in a container is another user's outside, who may not write in the course's workspace, and gradus starts no container on it"
+
+// IsRootless says whether the SecurityOptions of `docker info` are a rootless Docker's.
+func IsRootless(securityOptions []string) bool {
+	return slices.Contains(securityOptions, "name=rootless")
+}
+
+// Rootless asks the daemon whether it is rootless. One that does not say is not: a start asks again, with
+// the rest it needs of `docker info`, and says what failed.
+func (c CLI) Rootless(ctx context.Context) bool {
+	asked, cancel := context.WithTimeout(ctx, Timeout)
+	defer cancel()
+	out, err := c.Run(asked, "info", "--format", "{{json .SecurityOptions}}")
+	var options []string
+	return err == nil && json.Unmarshal(out, &options) == nil && IsRootless(options)
 }
 
 // ImageExists says whether the daemon holds the image ref; a daemon that has not answered in

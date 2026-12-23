@@ -29,12 +29,18 @@ IDE, and serves the pages the tutor wrote for its lessons at `/pages/{id}/{seq}`
 each sandboxed by a policy of its own, and reads and changes the learner's
 settings at `/api/settings`, and gives each page and its own words the
 learner reads in the language of them, and each page in their theme;
-`internal/settings` keeps them, what the model is called through and the
+all of it only for who brings its token, but the IDE of a course (entry 46);
+`internal/token` keeps that, in `token` of the folder of courses, readable by
+the learner alone: the address gradus prints holds it, the browser that opened
+it once keeps it in a cookie, and `gradus mcp` and a script send it in a
+header; `internal/settings` keeps the settings, what the model is called through and the
 language and the theme of the interface, in
 `settings.json` of the folder of courses, and gives a choice to the tutor
 from its next call, and `internal/language` the two languages of the
 interface, English and Russian, and `internal/theme` its two themes, dark and
-light; `internal/course` keeps the courses, one folder each, and `internal/journal`
+light; `internal/course` keeps the courses, one folder each, which the first action
+of a gradus in one takes for it until it ends, another gradus only reading it
+(entry 30), and `internal/journal`
 the journal of a course, only appended to. `internal/provider` is gradus's
 own interface to the model, with a fake provider for the tests in
 `internal/provider/fake` and the learner's Claude Code, locked, in
@@ -66,19 +72,22 @@ words it is told in (entry 45) —, all checked against their JSON Schema by
 `internal/toolset` builds the tools of a call from the journal, and
 `internal/toolserver` is gradus's MCP server of them, which an engine starts
 as `gradus mcp` with the course's folder, the call and gradus's own
-address;
+address, and which runs their calls one at a time, in the order they came;
 `internal/workspace` holds the tools of execution — `write_file`,
-`read_file` and `run` on the course's `workspace/`, and the snapshot of a
+`read_file`, a long file in pages, and `run` on the course's `workspace/`, with
+what the tutor has seen of its files, so that a write replaces no edit of the
+learner's it has not (entry 38), and the snapshot of a
 lesson's folder that «Проверить» hands in —; `run` runs its command in the
 course's container, in gradus or, from `gradus mcp`, through gradus's own
 `/api/courses/{id}/run`. A kit is a folder `kits/<id>/` (entry 41), which
 the package `kits` embeds, but its example, and reads strictly, gradus
 knowing a kit only by that contract: `kit.yaml` describes it for «Наборы»,
 in both languages, `kit.svg` is the picture of its tile, `prompt.md` the
-subject's part of the prompt, `teacher.yaml` lists what the model may run
-and the command of the example, `image/` holds the image of its container,
-wholly the kit's, its `Dockerfile` among it, and the description of its
-environment, and `example/` a lesson the command of the example passes,
+subject's part of the prompt, `teacher.yaml` lists what the model may run,
+which of it only reads, so that a verdict on it is judged, and the command
+of the example, `image/` holds the image of its container, wholly the
+kit's, its `Dockerfile` among it, and the description of its environment,
+and `example/` a lesson the command of the example passes,
 which the tests read from the repository's folder; sixteen kits are built
 today, `kits/c/`, `kits/compilers/`, `kits/cpp/`, `kits/cpu/`, `kits/go/`,
 `kits/lean/`, `kits/linux/`, `kits/llm/`, `kits/math/`, `kits/networks/`,
@@ -125,7 +134,10 @@ action, whose state the server gives at `/api/environment/{kit}`, and
 which, once it ends well and no earlier version is kept to be put back,
 removes the kit's images of earlier versions,
 an image a container was made of kept, and says so in gradus's log, as the
-deletion of a kit of the learner's own removes them all;
+deletion of a kit of the learner's own removes them all, and after which the
+images and the caches of the kits the binary once had, whose ids
+`kits/retired.go` keeps, leave Docker, and what it holds of a kit of the
+learner's own whose folder is gone is named in the log;
 `internal/container` the container of a course from the image of its kit,
 with what the kit's `container` names, of which gradus requires nothing,
 a limit of processes and of memory with no swap, and what widens its
@@ -137,8 +149,8 @@ from Docker's, and a TUN device, only where the kit's `kit.yaml` names it
 does, or by a command of the model, stopped once no page of the course is
 open and no command runs, when a goal names another kit, at the next start or command once another
 version of its kit is confirmed, when the course or its kit
-is deleted and when gradus stops —, the bridge of `/ide/{id}/`, on an
-origin of the course's own, `{id}.localhost` on gradus's port, where nothing
+is deleted and when gradus stops —, the bridge of `/ide/{id}/{key}/`, by a key gradus's own pages
+alone are given (entry 46), on an origin of the course's own, `{id}.localhost` on gradus's port, where nothing
 else is (entry 45), to the kit's web interface in it by the kit's relay,
 the model's commands in it,
 their limit held as the image allows, and, for a kit of code-server, the
@@ -171,8 +183,8 @@ holds the frame of the screens, the start screen, whose request creates a
 course, and the chat of a course, which shows the conversation with the tutor
 as the course's stream gives it, the tutor's words drawn by their Markdown
 with TanStack Markdown, their blocks of code highlighted by TanStack
-Highlight and copied by an action of each, its blocks of SVG drawn as
-pictures, with the cards of the tutor's widgets, of
+Highlight, Lean by a definition of gradus's own, and copied by an action of each, its blocks of SVG drawn as
+pictures and its formulas in LaTeX by Temml, into MathML, with the cards of the tutor's widgets, of
 its lessons, of its verdicts, of its proposals of the finish, of the kits it
 wrote and its ready replies, sends the learner's messages and answers,
 confirms the course's goal, its finish and a kit, by what the page of the kit
@@ -187,8 +199,8 @@ them, and the share of the subscription Claude Code reports, as in the
 chat's header: the
 lesson's theory, or its page in a frame of that sandbox, which a card of the
 chat opens too, or the IDE of the course's container in an iframe in the
-whole main area, or the card of its state in its place — Docker missing or
-out of reach, the image not built, building or failed, the container
+whole main area, or the card of its state in its place — Docker missing,
+out of reach, rootless or Podman in its place, or not able to hold the container's limits, the image not built, building or failed, the container
 starting or fallen —, which starts the container and builds the image on
 the learner's action, and, of a kit of the learner's own that failed, gives the failure to the
 tutor and puts its earlier version back, or, of a kit gradus may not use now — of the learner's
@@ -223,7 +235,8 @@ light, whose colours are `web/src/theme.css`'s.
 `tools/mockup/` holds the runtime that opens the mockup, with its tests, and
 the program in Go that gives the board of the kits the kits of `kits/`;
 `tools/licenses/` the check of the npm packages' licenses and of `NOTICE`,
-with the license texts kept for packages that ship none;
+with the license texts kept for packages that ship none, or that npm may not
+install here;
 `tools/hostlog/` the proxy that logs the hosts an engine reaches, for the
 check by hand of entry 27 (`just proxy`);
 `tools/screens/` the comparison of the start screen, of «Мои курсы», of the
@@ -231,12 +244,13 @@ chat, of the course's page, of the lesson with its IDE, in each state of
 the IDE and on a kit of the learner's own that waits or failed, of the finish, of «Наборы», with kits of the learner's own and with none, of
 the page of a kit, its image
 built and not, of that of a kit of the learner's own, one whose build failed too, of the dialog that deletes one, of the card of a kit in the chat of a
-course and of a lesson, and of «Настройки», with the mockup by snapshots, in Russian, with a tutor of its
+course and of a lesson, of the places where the learner waits for the tutor, and of «Настройки», with the mockup by snapshots, in Russian, with a tutor of its
 own that answers in the mockup's words and widgets, builds its route, opens
-lessons and checks them by a run, opens its lesson and proposes the finish,
+lessons and checks them by a run, opens its lesson and proposes the finish, and holds its call where the learner waits,
 and a `docker` of its own that answers as a Docker in the state a screen
 draws and gives the board's workbench in place of the live IDE, which
-leaves what differs in `.screens/`. The design is in `docs/`, the work plan in
+leaves what differs in `.screens/`; its `token.mjs` brings gradus's token with
+a request and gives it to a browser. The design is in `docs/`, the work plan in
 `RUN.md`, the interface mockup the owner agreed in `draft/mockup/`.
 
 ## Read first
@@ -305,14 +319,19 @@ leaves what differs in `.screens/`. The design is in `docs/`, the work plan in
   write a kit write only in its draft in the course's folder, which no
   container mounts (entry 45); `write_file` writes only inside the course's
   `workspace/`, and no setting of the IDE — nothing under `.vscode/`, no
-  `*.code-workspace`; every command runs in the course's container — no
+  `*.code-workspace`; the container of a kit of code-server has an empty
+  folder, read-only, over the workspace's `.vscode/`, whose settings start
+  programs by themselves (entry 35); every command runs in the course's container — no
   network, no capability, a read-only root, nothing of the learner's home or
   environment passed in —, by `docker exec`, as the learner's uid, with its
   limit of time held as the image allows — inside it by `timeout` where the
   image has `timeout` and `sh`, else by stopping the container once the
   limit has passed —; with no container it does not run
   (`docs/DECISIONS.md`, entries 35 and 41). Every course's container has a
-  limit of processes and of memory, with no swap (entry 44). A kit widens
+  limit of processes and of memory, with no swap, and starts only on a
+  Docker that says it holds the first two; with no limit of swap it starts,
+  and gradus says so (entry 44). On Podman and on a rootless Docker none
+  starts (entry 35). A kit widens
   its boundary only by a name of gradus's short list, which its `kit.yaml`
   gives — user namespaces of the learner's own, the randomization of a
   process's addresses turned off by itself and the hardware's counters
@@ -331,6 +350,10 @@ leaves what differs in `.screens/`. The design is in `docs/`, the work plan in
   or npm fetches at an exact version — `go install` or `go run` of
   `module@version`, `npm install` of `package@version` — needs no sha256 here:
   the Go checksum database and the registry's hash vouch for it.
+- **gradus's token is said in one place.** It is in its file and in the address
+  gradus prints at its start, given to a browser as its cookie, and in no other line, log, journal, answer,
+  argument of a process or environment of an engine (entry 46). A new route of
+  gradus's own is behind it, as every one is.
 - **No secrets in the repository.** A learner's API key comes from an
   environment variable gradus names, never from a committed file, and gradus
   passes it to its adapter explicitly; an engine is given none.

@@ -3,6 +3,7 @@
   "additionalProperties": false,
   "required": ["path"],
   "properties": {
-    "path": { "type": "string", "maxLength": 400, "pattern": "\\S" }
+    "path": { "type": "string", "maxLength": 400, "pattern": "\\S" },
+    "page": { "type": "integer", "minimum": 1 }
   }
 }

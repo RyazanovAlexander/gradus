@@ -40,6 +40,7 @@ const scale = {
 };
 const one = { title: 'Где вы пишете на Go?', options: ['Сервисы', 'Утилиты', 'Нигде'] };
 const several = { title: 'Что вы уже применяли?', options: ['Mutex', 'Cond', 'errgroup'], multiple: true };
+const formulas = { title: "Чему равна $(x^2)'$?", options: ['$2x$', '**x** за $5', '$\\frac{x^3}{3}$'] };
 const free = { title: 'Расскажите о последней гонке, которую вы нашли' };
 const goal = (subject: string) => ({
     subject,
@@ -236,6 +237,24 @@ describe('the cards of the widgets', () => {
         expect(answer).toHaveBeenCalledWith(course.id, 3, { chosen: [1] });
         expect(screen.getByRole('radio', { name: 'Утилиты' }).getBoundingClientRect().height).toBeGreaterThan(0);
         expect(screen.getByText('Утилиты').closest('label')?.getBoundingClientRect().height).toBe(44);
+    });
+
+    it('draws the formulas of a question and of its options, and no Markdown of theirs', async () => {
+        const answer = vi.fn<AnswerWidget>(async () => entry(91, 'widget.answered', {}, 'learner'));
+        await showing(tool(3, 2, 'ask_choice', formulas), { answer });
+        await vi.waitFor(() => expect(document.querySelectorAll('.chat-option math')).toHaveLength(2));
+        expect(screen.getByRole('heading', { name: /^Чему равна/ }).querySelectorAll('math')).toHaveLength(1);
+        const radios = screen.getAllByRole('radio');
+        expect(radios.map((radio) => radio.closest('label')?.querySelector('math') !== null)).toEqual([
+            true,
+            false,
+            true,
+        ]);
+        expect(screen.getByText('**x** за $5').checkVisibility()).toBe(true);
+        // The formula is the option's: a click on it chooses the option.
+        await userEvent.click(radios[2]?.closest('label')?.querySelector('mfrac') as Element);
+        await userEvent.click(button('Отправить ответы'));
+        expect(answer).toHaveBeenCalledWith(course.id, 3, { chosen: [2] });
     });
 
     it('draws a choice of several as check boxes, says so, and sends the options in their order', async () => {

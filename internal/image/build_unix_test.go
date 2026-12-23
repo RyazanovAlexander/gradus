@@ -21,7 +21,8 @@ import (
 )
 
 // What follows runs a fake docker: a shell script with no daemon. Its daemon answers unless the
-// file no-daemon is in its folder; it holds the image once the file built is there; and its build
+// file no-daemon is in its folder; what it says of its version and of its SecurityOptions are the files
+// version and security; it holds the image once the file built is there; and its build
 // writes down its arguments, its environment and its context, then runs build.sh of the folder,
 // which the test writes. Its list of images is the file images; a container was made of each image
 // of the file used, a line of the image and the container's name apart by a tab; it refuses to
@@ -42,7 +43,8 @@ dir='%s'
 case "$1" in
 version)
     if [ -f "$dir/no-daemon" ]; then cat "$dir/no-daemon" >&2; exit 1; fi
-    echo 29.10.1 ;;
+    cat "$dir/version" 2>/dev/null || echo 29.10.1 ;;
+info) cat "$dir/security" 2>/dev/null || true ;;
 image)
     case "$2" in
     ls)
@@ -63,6 +65,11 @@ container)
     awk -F '\t' -v ref="${5#ancestor=}" '$1 == ref { print $2 }' "$dir/used" 2>/dev/null || true ;;
 volume)
     echo "$*" >> "$dir/calls"
+    if [ "$2" = ls ]; then
+        if [ -f "$dir/volume-ls-fails" ]; then cat "$dir/volume-ls-fails" >&2; exit 1; fi
+        cat "$dir/volumes" 2>/dev/null || true
+        exit 0
+    fi
     if [ -f "$dir/volume-refuses" ]; then cat "$dir/volume-refuses" >&2; exit 1; fi ;;
 build)
     echo build >> "$dir/builds"
@@ -318,6 +325,34 @@ func TestDockerMissingOrRefusingBuildsNothing(t *testing.T) {
 	b := NewBuilder(context.Background(), Config{UID: 1000, GID: 1000, Kit: fixture})
 	if got := b.Build(context.Background()); got.State != NoDocker || got.Error != docker.ErrNotFound.Error() {
 		t.Errorf("with no docker a build gave %+v", got)
+	}
+}
+
+// TestNothingIsBuiltWhereNoContainerRuns: Podman in Docker's place, and a rootless Docker, are told from a Docker that is
+// not there, before a build and not after it (DECISIONS.md, entry 35).
+func TestNothingIsBuiltWhereNoContainerRuns(t *testing.T) {
+	for _, c := range []struct{ file, says, cause, why string }{
+		{"version", `{"Client":{"Version":"4.9.3","BuiltTime":"Thu Jan  1 00:00:00 1970"}}`, docker.CausePodman, "Podman"},
+		{"security", `["name=seccomp,profile=builtin","name=rootless"]`, docker.CauseRootless, "rootless"},
+	} {
+		f := newFakeDocker(t)
+		f.write(c.file, c.says)
+		b, _ := newBuilder(t, f)
+		for _, got := range []State{b.State(context.Background()), b.Build(context.Background())} {
+			if got.State != Unsupported || got.Cause != c.cause || !strings.Contains(got.Error, c.why) || got.Image != b.Image() {
+				t.Errorf("%s: the state is %+v", c.cause, got)
+			}
+		}
+		if f.builds() != 0 {
+			t.Errorf("%s: docker build ran", c.cause)
+		}
+		// An ordinary Docker in its place: the image may be built.
+		if err := os.Remove(filepath.Join(f.dir, c.file)); err != nil {
+			t.Fatal(err)
+		}
+		if got := b.State(context.Background()); got.State != NotBuilt || got.Cause != "" {
+			t.Errorf("%s: with Docker back the state is %+v", c.cause, got)
+		}
 	}
 }
 

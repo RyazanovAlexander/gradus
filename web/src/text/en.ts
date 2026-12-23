@@ -15,6 +15,9 @@ export const en = {
         kits: 'Kits',
         settings: 'Settings',
     },
+    /** Of any action in a course another gradus has taken. */
+    elsewhere:
+        'Another gradus running on this computer is using this course. Go on there, or stop it (Ctrl+C) and try again.',
     start: {
         title: 'What do you want to learn?',
         fieldLabel: 'What you want to learn and why',
@@ -111,6 +114,7 @@ export const en = {
         built: 'The image is built on this machine',
         notBuilt: 'The image is not built yet',
         pathsArgument: '[paths…]',
+        onlyReads: '# only reads',
         eachRuns: (limit: string) => `# each in the course’s container, with no network, ${limit}`,
         courses: 'Courses with this kit',
         coursesLine: 'Examples of requests. The tutor will clarify the goal in the chat and build a route for you.',
@@ -514,6 +518,38 @@ export const en = {
         noDockerText:
             'The lesson’s IDE and the tutor’s checks run in the course’s container, and Docker runs the container. gradus did not find Docker on this machine, or its service does not answer.',
         noDockerDo: 'Install Docker and start its service. A command in the terminal shows whether it works:',
+        podman: 'Podman is here in place of Docker',
+        podmanText:
+            'Podman stands behind the docker command on this machine. The lesson’s IDE and the tutor’s checks run in the course’s container, and gradus runs it in Docker alone.',
+        podmanDo: 'Install Docker and start its service. The docker command itself shows what stands behind it:',
+        rootless: 'Docker runs without root',
+        rootlessText:
+            'Docker on this machine runs without root (rootless). The programs of a container get another user’s number in it and cannot write files in the course’s folder, so gradus does not start the course’s container.',
+        rootlessDo:
+            'Start the service of ordinary Docker and switch to it by the command below. If the variable DOCKER_HOST chooses Docker, remove it and start gradus again.',
+        noLimits: 'Docker does not limit containers',
+        noLimitsOf: {
+            memory: {
+                text: 'Docker on this machine cannot limit the memory of a container. Without that limit',
+                controllers:
+                    'Docker sets its limits through cgroups, and the memory controller is not available to it here.',
+            },
+            pids: {
+                text: 'Docker on this machine cannot limit the number of processes in a container. Without that limit',
+                controllers:
+                    'Docker sets its limits through cgroups, and the pids controller is not available to it here.',
+            },
+            both: {
+                text: 'Docker on this machine can limit neither the memory of a container nor the number of processes in it. Without these limits',
+                controllers:
+                    'Docker sets its limits through cgroups, and the memory and pids controllers are not available to it here.',
+            },
+        },
+        noLimitsText:
+            'a program of the lesson that runs away would take the whole machine, so gradus does not start the course’s container.',
+        noLimitsDo: 'A command in the terminal shows the lines on cgroups and the warnings:',
+        noSwapLimit:
+            'Docker on this machine does not limit swap: a program short of memory in the container will use it and may slow the whole machine.',
         noAccess: 'No access to Docker',
         noAccessText: 'Docker is on this machine, but gradus cannot reach it: your user is not in the group',
         noAccessDo: 'Add yourself to the group, sign in to the system again and start gradus again:',
@@ -583,6 +619,11 @@ export const en = {
         lastLines: 'The last lines of its output:',
         exited: (code: number) => `The course’s container ended unexpectedly, with exit code ${code}.`,
         notStarted: 'The course’s container did not start.',
+        // Docker's snap, and any docker kept from the folder of temporary files.
+        profileUnseen:
+            'Docker does not see the temporary folder through which gradus gives it the container’s settings. It is so with Docker installed as a snap.',
+        profileUnseenDo:
+            'Stop gradus and start it with a temporary folder in your home folder whose name does not begin with a dot. Or install Docker from Docker’s own packages.',
     },
     conversation: {
         killed: 'stopped at the time limit',
@@ -594,8 +635,8 @@ export const en = {
                 'You are not signed in to the provider’s program. Start it, sign in by its own way and write to the tutor again.',
             'too-old': 'The provider’s program is out of date. Update it and write to the tutor again.',
             locked: 'The call was stopped: the provider’s program showed the model more than gradus’s tools. Check its plugins and the machine’s settings, or update gradus.',
-            turns: 'The tutor ran out of turns. Write again, shorter.',
-            timeout: 'The tutor did not answer in the time given. Write again, shorter.',
+            turns: 'The tutor ran out of turns before it finished. What it did is saved: write “Go on”, and it goes on.',
+            timeout: 'The tutor did not finish in the time given. What it did is saved: write “Go on”, and it goes on.',
             unauthorized:
                 'The provider did not accept the key. Set the key in GRADUS_API_KEY or check the one set, and restart gradus.',
             'rate-limited':
@@ -603,6 +644,8 @@ export const en = {
             unreachable:
                 'The provider’s server cannot be reached. Start it or check -base-url, and write to the tutor again.',
             stopped: 'gradus stopped while the tutor was answering. Start gradus and write to the tutor again.',
+            interrupted:
+                'The answer was interrupted: you were deleting the course, but it could not be deleted. Write to the tutor again.',
         } as Record<string, string>,
         drafted: {
             turns: 'The tutor ran out of turns before it finished, but the draft of the kit is saved. Write “Go on”, and it goes on from this draft.',

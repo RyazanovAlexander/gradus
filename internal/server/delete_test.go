@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/RyazanovAlexander/gradus/internal/container"
@@ -135,7 +136,7 @@ func TestADeletionWhoseContainerStaysCanBeAskedAgain(t *testing.T) {
 	tu := newTutor(t, context.Background(), &fake.Provider{})
 	ide := testIDE()
 	ide.removeErr = errors.New("docker did not answer")
-	handler := Handler(tu, testEnv(), ide, testSettings())
+	handler := signedIn(tu, testEnv(), ide, testSettings())
 	created, err := tu.Store().Create("Go")
 	if err != nil {
 		t.Fatal(err)
@@ -160,7 +161,7 @@ func TestADeletionWhoseContainerStaysCanBeAskedAgain(t *testing.T) {
 
 func TestNoCourseIsDeletedOnceGradusStops(t *testing.T) {
 	tu := newTutor(t, context.Background(), &fake.Provider{})
-	handler := Handler(tu, testEnv(), testIDE(), testSettings())
+	handler := signedIn(tu, testEnv(), testIDE(), testSettings())
 	created, err := tu.Store().Create("Go")
 	if err != nil {
 		t.Fatal(err)
@@ -180,7 +181,7 @@ func TestTheIDEOfADeletedCourseIsNotFound(t *testing.T) {
 	ide := testIDE()
 	// The course was deleted after the page asked whether it is there.
 	ide.startErr = container.ErrDeleted
-	handler := Handler(tu, testEnv(), ide, testSettings())
+	handler := signedIn(tu, testEnv(), ide, testSettings())
 	created, err := tu.Store().Create("Go")
 	if err != nil {
 		t.Fatal(err)
@@ -207,5 +208,64 @@ func TestADeletionGoesOnWhenItsPageIsClosed(t *testing.T) {
 	}
 	if store.Has(created.ID) {
 		t.Error("the course is still there")
+	}
+}
+
+// A deletion that interrupted the tutor and failed: the open page is given what the tutor had said and that
+// it was interrupted, and the learner may write again.
+func TestADeletionThatFailedTellsTheOpenPageThatTheAnswerWasInterrupted(t *testing.T) {
+	hold := make(chan struct{})
+	defer close(hold)
+	ide := testIDE()
+	ide.removeErr = errors.New("docker did not answer")
+	addr, tu, _, _ := liveWith(t, &fake.Provider{Events: []provider.Event{provider.Delta{Text: "Горутина — это"}}, Hold: hold}, ide)
+	created, err := tu.Create("Go")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := watch(t, addr, created.ID, nil)
+	entry := func(id string) sse {
+		t.Helper()
+		for {
+			event, ok := s.next(t)
+			if !ok {
+				t.Fatalf("the stream ended before the entry %s", id)
+			}
+			if event.name == "entry" && event.id == id {
+				return event
+			}
+		}
+	}
+	// The words come as a piece of the message, or as the whole of it so far.
+	for {
+		event, ok := s.next(t)
+		if !ok {
+			t.Fatal("the stream ended")
+		}
+		if event.name == "delta" || event.name == "partial" {
+			break
+		}
+	}
+
+	request, err := http.NewRequest(http.MethodDelete, "http://"+addr+"/api/courses/"+created.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_ = response.Body.Close()
+	if response.StatusCode != http.StatusInternalServerError {
+		t.Fatalf("the deletion is %d, want 500", response.StatusCode)
+	}
+	if said := entry("3"); !strings.Contains(said.data, `"type":"call.message","data":{"call":2,"text":"Горутина — это"}`) {
+		t.Errorf("the stream said %s, want the words of the tutor", said.data)
+	}
+	if end := entry("4"); !strings.Contains(end.data, `"type":"call.ended"`) || !strings.Contains(end.data, `"outcome":"interrupted"`) {
+		t.Errorf("the stream said %s, want the call interrupted", end.data)
+	}
+	if _, err := tu.Send(created.ID, "Ещё"); err != nil {
+		t.Errorf("a message after the failed deletion gave %v", err)
 	}
 }

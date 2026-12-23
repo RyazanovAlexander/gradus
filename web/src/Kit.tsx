@@ -335,7 +335,8 @@ function EnvironmentFrame({ src }: { src: string }) {
 
 /**
  * The arguments of a command as its synopsis gives them: each flag in brackets, one that takes a
- * value with an ellipsis for it, and the paths last, if they may follow.
+ * value with an ellipsis for it, and the paths last, if they may follow; and after them, as a comment
+ * of the terminal, that the command only reads, if it does.
  */
 export function synopsis(command: KitCommand, t: Text): ReactNode[] {
     // Each part is kept whole on its line: a long line breaks between the parts, not in a flag.
@@ -357,6 +358,13 @@ export function synopsis(command: KitCommand, t: Text): ReactNode[] {
         parts.push(
             <span key="paths" className="kit-terminal-part kit-terminal-value">
                 {t.kit.pathsArgument}
+            </span>,
+        );
+    }
+    if (command.reads === true) {
+        parts.push(
+            <span key="reads" className="kit-terminal-part kit-terminal-value">
+                {t.kit.onlyReads}
             </span>,
         );
     }

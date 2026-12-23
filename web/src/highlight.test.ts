@@ -129,6 +129,21 @@ describe('tokensOf', async () => {
         expect(['bash', 'shell', 'zsh'].map((lang) => tokens(lang, code))).toEqual(Array(3).fill(tokens('sh', code)));
     });
 
+    it('highlights Lean by the definition of gradus, only while the library has none', async () => {
+        const languages = Object.values(await import('@tanstack/highlight/languages'));
+        // Once the library has Lean, lean.ts goes.
+        expect(languages.flatMap(({ name, aliases = [] }) => [name, ...aliases])).not.toContain('lean');
+        const code = 'example : 1 = 1 := by rfl';
+        expect(classed(tokens('lean', code))).toEqual([
+            ['keyword', 'example'],
+            ['number', '1'],
+            ['number', '1'],
+            ['keyword', 'by'],
+            ['keyword', 'rfl'],
+        ]);
+        expect(['lean4', 'Lean'].map((lang) => tokens(lang, code))).toEqual(Array(2).fill(tokens('lean', code)));
+    });
+
     it('draws as it is a block that names no language, even one that looks like Go', () => {
         expect(tokens('plaintext', 'package main\n\nfunc main() {}')).toBeNull();
         expect(tokens('plaintext', 'go test -race ./...')).toBeNull();

@@ -37,6 +37,7 @@ const card: OwnKitCard = {
     commands: [
         { run: ['cabal', 'test'], flags: ['--offline', '--test-options='], paths: false },
         { run: ['runghc'], flags: [], paths: true },
+        { run: ['ghc-doc'], flags: [], paths: false, reads: true },
     ],
     limitSeconds: 120,
     hosts: [{ what: words('Библиотеки', 'Libraries'), hosts: ['hackage.haskell.org', 'example.org'] }],
@@ -152,7 +153,7 @@ describe('OwnKitPage of a kit that waits for the learner', () => {
         );
         const commands = within(shown).getByRole('region', { name: 'Что сможет запускать тьютор' });
         expect(commands.textContent).toContain('$ cabal test [--offline] [--test-options=…]');
-        expect(commands.textContent).toContain('$ runghc [пути…]');
+        expect(commands.textContent).toContain('$ runghc [пути…]$ ghc-doc # только читает#');
         expect(commands.textContent).toContain('не больше 2 минут');
         const build = within(shown).getByRole('region', { name: 'Что скачает сборка' });
         expect(build.textContent).toContain('Библиотекиhackage.haskell.org, example.orgВремя 6 минут');
@@ -330,7 +331,12 @@ describe('OwnKitPage of a kit that waits for the learner', () => {
         expect(parts.scrollWidth).toBeLessThanOrEqual(parts.clientWidth);
     });
 
-    it('opens the largest file at once, of one line, of many and of what is not seen', async () => {
+    // The limit holds the work linear in the file: the last of the three takes 1 to 2 s, up to 4.3 s on a
+    // loaded machine, and 19 s once its pieces are copied for each piece found.
+    it('opens the largest file at once, of one line, of many and of what is not seen', {
+        timeout: 60_000,
+    }, async () => {
+        const limit = 10_000;
         const large = {
             line: 'x'.repeat(256 << 10),
             lines: 'x = 1\n'.repeat(43_000),
@@ -358,9 +364,9 @@ describe('OwnKitPage of a kit that waits for the learner', () => {
         for (const [i, summary] of [...document.querySelectorAll('summary')].entries()) {
             const began = performance.now();
             summary.click();
-            await vi.waitFor(() => expect(document.querySelectorAll('.kit-file-text')).toHaveLength(i + 1));
+            await vi.waitFor(() => expect(document.querySelectorAll('.kit-file-text')).toHaveLength(i + 1), limit);
             await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
-            expect(performance.now() - began).toBeLessThan(3000);
+            expect(performance.now() - began).toBeLessThan(limit);
         }
     });
 

@@ -23,6 +23,7 @@ var commands = func() kits.List {
 	list, err := kits.ReadList([]byte("limit: 2m\ncommands:\n" +
 		"  - run: [go, test]\n    flags: [-race, -count=]\n    paths: true\n" +
 		"  - run: [go, vet]\n    paths: true\n" +
+		"  - run: [go, doc]\n    paths: true\n    reads: true\n" +
 		"example: [go, test, -race, .]\n"))
 	if err != nil {
 		panic(err)
@@ -145,14 +146,15 @@ func TestWrite(t *testing.T) {
 }
 
 // A file the learner wrote in the lesson's folder is one write_file replaces too, as the learner
-// may ask the tutor to (DECISIONS.md, entry 38): the boundary of the writes is the lesson's folder,
-// not who wrote a file.
+// may ask the tutor to (DECISIONS.md, entry 38), once the tutor has read it: the boundary of the
+// writes is the lesson's folder, not who wrote a file.
 func TestWriteOverTheLearnersFile(t *testing.T) {
 	c := newCourse(t, "lesson-1")
 	learners := filepath.Join(c.workspace, "lesson-1", "gmp.go")
 	if err := os.WriteFile(learners, []byte("package gmp\n\n// TODO\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	c.done(t, ReadName, map[string]string{"path": "lesson-1/gmp.go"})
 	const done = "package gmp\n\nfunc Parked() int { return 0 }\n"
 	if text, failed := c.call(t, WriteName, map[string]string{"path": "lesson-1/gmp.go", "content": done}); failed {
 		t.Fatal(text)
@@ -183,8 +185,8 @@ func TestWriteWhatIsRead(t *testing.T) {
 	if text, failed := c.call(t, WriteName, map[string]string{"path": "lesson-1/limit.go", "content": limit}); failed {
 		t.Fatal(text)
 	}
-	if text, failed := c.call(t, ReadName, map[string]string{"path": "lesson-1/limit.go"}); failed || text != limit {
-		t.Errorf("read back %d bytes, failed %v", len(text), failed)
+	if got := page(t, c.done(t, ReadName, in{"path": "lesson-1/limit.go"})) + page(t, c.done(t, ReadName, in{"path": "lesson-1/limit.go", "page": 2})); got != limit {
+		t.Errorf("read back %d bytes", len(got))
 	}
 	snap, err := Snap(c.workspace, "lesson-1")
 	if err != nil || len(snap.Files) != 1 || snap.Files[0].Text != limit || len(snap.Omitted) != 0 {
@@ -234,8 +236,14 @@ func TestRead(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(c.workspace, "earlier", "main.go"), []byte("package main\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if text, failed := c.call(t, ReadName, map[string]string{"path": "earlier/main.go"}); failed || text != "package main\n" {
+	if text, failed := c.call(t, ReadName, map[string]string{"path": "earlier/main.go"}); failed || text != "\"earlier/main.go\", 13 bytes, sha256 df1d036cbbf3, page 1 of 1:\npackage main\n" {
 		t.Errorf("read %q, failed %v", text, failed)
+	}
+	if err := os.WriteFile(filepath.Join(c.workspace, "empty"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if text := c.done(t, ReadName, in{"path": "empty"}); text != "\"empty\", 0 bytes, sha256 e3b0c44298fc, page 1 of 1:\n" {
+		t.Errorf("an empty file is read as %q", text)
 	}
 	if err := os.WriteFile(filepath.Join(c.outside, "secret"), []byte("key"), 0o600); err != nil {
 		t.Fatal(err)
@@ -366,6 +374,17 @@ func TestRun(t *testing.T) {
 	if run, ok := c.state.Ran(m2[1]); !ok || run.Dir != "." || !run.TimedOut {
 		t.Errorf("the run past its limit kept: %+v, %v", run, ok)
 	}
+
+	// The list says that a command only reads: the run keeps it, for the verdict.
+	c.container.result = container.Result{Output: "package sync\n"}
+	text, failed = c.call(t, RunName, map[string]any{"command": []string{"go", "doc", "sync"}, "dir": "lesson-1"})
+	m3 := runID.FindStringSubmatch(text)
+	if failed || m3 == nil {
+		t.Fatalf("a run that reads: %s", text)
+	}
+	if run, ok := c.state.Ran(m3[1]); !ok || run != (Run{ID: m3[1], Dir: "lesson-1", Reads: true}) {
+		t.Errorf("the run that reads kept: %+v, %v", run, ok)
+	}
 	if _, ok := c.state.Ran("run-0000000000000000"); ok {
 		t.Error("a run that never was is kept")
 	}
@@ -393,6 +412,11 @@ func TestSaid(t *testing.T) {
 	}
 	if got := said("run-1", []string{"go", "vet", "."}, "2m0s", long); !strings.HasPrefix(got, "Run run-1: go vet . exited with code 1. The last 16384 bytes of its output:\n") {
 		t.Errorf("got %.100q", got)
+	}
+	// The most of an output that is kept, though JSON writes each of its bytes as two, is a result an
+	// engine gives whole.
+	if n := jsonSize(t, said("run-1", []string{"go", "vet", "."}, "2m0s", container.Result{Output: strings.Repeat("\"\n", container.OutputLimit/2), Truncated: true})); n > provider.ResultLimit {
+		t.Errorf("a run's result has %d bytes as JSON", n)
 	}
 	if got := said("run-2", []string{"go", "vet"}, "2m0s", container.Result{}); got != "Run run-2: go vet exited with code 0, with no output." {
 		t.Errorf("got %q", got)

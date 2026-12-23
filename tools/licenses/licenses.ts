@@ -9,6 +9,10 @@ export interface LockPackage {
     readonly version?: string;
     readonly license?: unknown;
     readonly dev?: boolean;
+    /** Installed where it can be: a package of another platform is in the lock and not in node_modules/. */
+    readonly optional?: boolean;
+    /** A tool of development, and an optional package of the binary. */
+    readonly devOptional?: boolean;
     readonly link?: boolean;
 }
 
@@ -27,8 +31,8 @@ export interface Exception {
 }
 
 /**
- * The text of the license of a package that ships none, kept in gradus's repository, for a reason.
- * It names the package by its version too: a later version may ship a text of its own.
+ * The text of the license of a package that ships none, or is optional, so that npm may not install it
+ * here, kept in gradus's repository, for a reason. It names the package by its version too: a later version may ship a text of its own.
  */
 export interface LicenseText {
     readonly name: string;
@@ -326,11 +330,14 @@ export interface Shipped {
     readonly name: string;
     readonly version: string;
     readonly license: string;
+    /** Whether npm may leave it out, as a package of another platform. */
+    readonly optional: boolean;
 }
 
 /**
  * The packages the binary is built from: the dependencies of package.json and theirs, which npm
- * marks in the lock by leaving out "dev". Sorted by name and version, each version once.
+ * marks in the lock by leaving out "dev". Sorted by name and version, each version once,
+ * by a path npm always installs where it has one.
  */
 export function shippedPackages(lock: Lock): Shipped[] {
     const shipped = new Map<string, Shipped>();
@@ -341,9 +348,11 @@ export function shippedPackages(lock: Lock): Shipped[] {
         const name = packageName(path, pkg);
         const version = pkg.version ?? '';
         const license = typeof pkg.license === 'string' ? pkg.license : '';
+        const optional = pkg.optional === true || pkg.devOptional === true;
         const key = `${name}@${version}`;
-        if (!shipped.has(key)) {
-            shipped.set(key, { path, name, version, license });
+        const found = shipped.get(key);
+        if (found === undefined || (found.optional && !optional)) {
+            shipped.set(key, { path, name, version, license, optional });
         }
     }
     return [...shipped.values()].sort(

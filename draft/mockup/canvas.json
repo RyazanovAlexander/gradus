@@ -227,6 +227,33 @@
       "x": 6080,
       "y": 2440
     },
+    "LessonNoLimits.dc.html": {
+      "expand": "fill",
+      "h": 944,
+      "is_interactive": true,
+      "title": "5m · Урок: Docker не ограничивает контейнеры",
+      "w": 1440,
+      "x": 10640,
+      "y": 2440
+    },
+    "LessonNoSwapLimit.dc.html": {
+      "expand": "fill",
+      "h": 944,
+      "is_interactive": true,
+      "title": "5n · Урок: Docker не ограничивает swap",
+      "w": 1440,
+      "x": 10640,
+      "y": 3540
+    },
+    "LessonPodman.dc.html": {
+      "expand": "fill",
+      "h": 944,
+      "is_interactive": true,
+      "title": "5o · Урок: вместо Docker — Podman",
+      "w": 1440,
+      "x": 10640,
+      "y": 4640
+    },
     "LessonStarting.dc.html": {
       "expand": "fill",
       "h": 944,
@@ -265,7 +292,7 @@
     },
     "Waiting.dc.html": {
       "expand": "fill",
-      "h": 900,
+      "h": 1322,
       "is_interactive": true,
       "title": "Ожидание тьютора",
       "w": 1440,
@@ -306,6 +333,9 @@
     "LessonKitLives.dc.html",
     "LessonKitFailed.dc.html",
     "LessonKitFallen.dc.html",
+    "LessonNoLimits.dc.html",
+    "LessonNoSwapLimit.dc.html",
+    "LessonPodman.dc.html",
     "ChatKit.dc.html",
     "Waiting.dc.html",
     "Start.dc.html",

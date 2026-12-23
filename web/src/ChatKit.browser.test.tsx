@@ -465,11 +465,13 @@ describe('ChatKit of a card confirmed', () => {
     });
 
     it.each([
-        ['no-docker', 'Набор подтверждён, но собрать его пока нельзя'],
-        ['no-access', 'sudo usermod -aG docker $USER'],
-    ] as const)('says what to do with %s, and asks Docker anew', async (state, said) => {
+        [{ state: 'no-docker' }, 'Набор подтверждён, но собрать его пока нельзя'],
+        [{ state: 'no-access' }, 'sudo usermod -aG docker $USER'],
+        [{ state: 'unsupported', cause: 'podman' }, 'docker version'],
+        [{ state: 'unsupported', cause: 'rootless' }, 'docker context use default'],
+    ] as const)('says what to do with %o, and asks Docker anew', async (state, said) => {
         const { server, say } = await opened(confirmed);
-        await say({ state });
+        await say(state);
         expect(cards()[0]?.textContent).toContain(said);
         await userEvent.click(theCard().getByRole('button', { name: 'Проверить снова' }));
         expect(server.readEnvironment).toHaveBeenCalledWith(card.id);

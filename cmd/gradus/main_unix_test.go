@@ -76,6 +76,26 @@ func (s started) exit(t *testing.T) string {
 	}
 }
 
+// opened is the address of gradus the first line it prints holds, without its token, and a client that
+// brings the token as a script does.
+func opened(t *testing.T, line string) (string, *http.Client) {
+	t.Helper()
+	address, secret, ok := strings.Cut(strings.Fields(strings.TrimPrefix(line, "gradus is at "))[0], "?token=")
+	if !ok || !strings.HasSuffix(line, " — Ctrl+C stops it.") {
+		t.Fatalf("the first line is %q, want the address with the token", line)
+	}
+	return address, &http.Client{Transport: bearer(secret)}
+}
+
+// bearer is a transport that brings the token it is.
+type bearer string
+
+func (b bearer) RoundTrip(r *http.Request) (*http.Response, error) {
+	r = r.Clone(r.Context())
+	r.Header.Set("Authorization", "Bearer "+string(b))
+	return http.DefaultTransport.RoundTrip(r)
+}
+
 func TestASignalStopsTheServer(t *testing.T) {
 	for _, signal := range []syscall.Signal{syscall.SIGINT, syscall.SIGTERM} {
 		t.Run(signal.String(), func(t *testing.T) {
@@ -83,7 +103,7 @@ func TestASignalStopsTheServer(t *testing.T) {
 			s := start(t, "-port", "0", "-courses", courses)
 
 			first := s.line(t)
-			url := strings.Fields(strings.TrimPrefix(first, "gradus is at "))[0]
+			url, client := opened(t, first)
 			if !strings.HasPrefix(url, "http://127.0.0.1:") {
 				t.Fatalf("the first line is %q, want the address on 127.0.0.1", first)
 			}
@@ -93,7 +113,7 @@ func TestASignalStopsTheServer(t *testing.T) {
 			if third := s.line(t); third != "The model is called through Claude Code, the learner's own, with its own model." {
 				t.Fatalf("the third line is %q, want the provider", third)
 			}
-			response, err := http.Get(url)
+			response, err := client.Get(url)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -203,14 +223,14 @@ func aCourseIn(t *testing.T, courses string, args ...string) (lines []string, jo
 	t.Helper()
 	s := start(t, append([]string{"-port", "0", "-courses", courses}, args...)...)
 	lines = []string{s.line(t), s.line(t), s.line(t)}
-	url := strings.Fields(strings.TrimPrefix(lines[0], "gradus is at "))[0]
+	url, client := opened(t, lines[0])
 
 	request, err := http.NewRequest(http.MethodPost, url+"api/courses", strings.NewReader(`{"request": "Go"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
 	request.Header.Set("Content-Type", "application/json")
-	response, err := http.DefaultClient.Do(request)
+	response, err := client.Do(request)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -408,7 +428,7 @@ func TestAChoiceOnThePageIsKeptAndSaid(t *testing.T) {
 	courses := t.TempDir()
 	s := start(t, "-port", "0", "-courses", courses, "-provider", "claude-code")
 	first := s.line(t)
-	url := strings.Fields(strings.TrimPrefix(first, "gradus is at "))[0]
+	url, client := opened(t, first)
 	s.line(t)
 	s.line(t)
 
@@ -417,7 +437,7 @@ func TestAChoiceOnThePageIsKeptAndSaid(t *testing.T) {
 		t.Fatal(err)
 	}
 	request.Header.Set("Content-Type", "application/json")
-	response, err := http.DefaultClient.Do(request)
+	response, err := client.Do(request)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -445,11 +465,11 @@ func TestTheLanguageAndTheThemeAreTheFilesWithTheFlagsToo(t *testing.T) {
 	courses := t.TempDir()
 	settingsIn(t, courses, `{"provider": "openai", "model": "qwen3", "language": "ru", "theme": "light"}`)
 	s := start(t, "-port", "0", "-courses", courses, "-provider", "claude-code")
-	url := strings.Fields(strings.TrimPrefix(s.line(t), "gradus is at "))[0]
+	url, client := opened(t, s.line(t))
 	s.line(t)
 	s.line(t)
 
-	response, err := http.Get(url + "api/settings")
+	response, err := client.Get(url + "api/settings")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -464,7 +484,7 @@ func TestTheLanguageAndTheThemeAreTheFilesWithTheFlagsToo(t *testing.T) {
 		t.Fatal(err)
 	}
 	request.Header.Set("Content-Type", "application/json")
-	response, err = http.DefaultClient.Do(request)
+	response, err = client.Do(request)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -482,7 +502,7 @@ func TestTheLanguageAndTheThemeAreTheFilesWithTheFlagsToo(t *testing.T) {
 		t.Fatal(err)
 	}
 	request.Header.Set("Content-Type", "application/json")
-	response, err = http.DefaultClient.Do(request)
+	response, err = client.Do(request)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -530,7 +550,7 @@ func TestTheKeyIsNotGivenToAnAPIChosenOnThePage(t *testing.T) {
 	server, auth := openAI(t)
 	t.Setenv("GRADUS_API_KEY", "sk-test")
 	s := start(t, "-port", "0", "-courses", t.TempDir(), "-provider", "openai", "-model", "qwen3", "-base-url", server.URL+"/v1")
-	url := strings.Fields(strings.TrimPrefix(s.line(t), "gradus is at "))[0]
+	url, client := opened(t, s.line(t))
 	s.line(t)
 	s.line(t)
 	put := func(body string) {
@@ -540,7 +560,7 @@ func TestTheKeyIsNotGivenToAnAPIChosenOnThePage(t *testing.T) {
 			t.Fatal(err)
 		}
 		request.Header.Set("Content-Type", "application/json")
-		response, err := http.DefaultClient.Do(request)
+		response, err := client.Do(request)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -565,7 +585,7 @@ func TestTheKeyIsNotGivenToAnAPIChosenOnThePage(t *testing.T) {
 		t.Fatal(err)
 	}
 	request.Header.Set("Content-Type", "application/json")
-	response, err := http.DefaultClient.Do(request)
+	response, err := client.Do(request)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -589,5 +609,38 @@ func TestTheKeyIsNotGivenToAnAPIChosenOnThePage(t *testing.T) {
 	stderr := s.exit(t)
 	if code := <-s.code; code != exitOK {
 		t.Fatalf("the exit code is %d, want 0; stderr: %s", code, stderr)
+	}
+}
+
+// The token is in the address gradus prints and in its file, readable by its owner alone, and nowhere
+// else: not in another line, on stderr, in the journal, nor in an answer. A start again prints the same.
+func TestTheTokenIsSaidOnceAndKept(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	courses := t.TempDir()
+	lines, journal, stderr := aCourseIn(t, courses)
+	_, secret, _ := strings.Cut(strings.Fields(lines[0])[3], "?token=")
+	if len(secret) != 64 {
+		t.Fatalf("the first line is %q", lines[0])
+	}
+	if strings.Contains(strings.Join(lines[1:], "\n")+journal+stderr, secret) {
+		t.Errorf("gradus says its token: %q, %s, %s", lines, journal, stderr)
+	}
+	info, err := os.Stat(filepath.Join(courses, "token"))
+	if err != nil || info.Mode().Perm() != 0o600 {
+		t.Errorf("the file of the token: %v, %v", info, err)
+	}
+	again, _, _ := aCourseIn(t, courses)
+	if _, kept, _ := strings.Cut(strings.Fields(again[0])[3], "?token="); kept != secret {
+		t.Errorf("a start again prints another token")
+	}
+
+	// A token that cannot be kept stops the start, before an address is printed.
+	broken := t.TempDir()
+	if err := os.Mkdir(filepath.Join(broken, "token"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, errors bytes.Buffer
+	if code := run(context.Background(), []string{"-port", "0", "-courses", broken}, &stdout, &errors); code != exitError || stdout.Len() != 0 || !strings.Contains(errors.String(), "is not kept") {
+		t.Errorf("with no file of the token the exit code is %d, stdout %q, stderr %q", code, stdout.String(), errors.String())
 	}
 }

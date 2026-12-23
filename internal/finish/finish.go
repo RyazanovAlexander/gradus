@@ -15,7 +15,6 @@ package finish
 
 import (
 	"bytes"
-	"cmp"
 	"context"
 	_ "embed"
 	"encoding/json"
@@ -358,25 +357,49 @@ func (f *Finishes) Cards() []Card {
 	return out
 }
 
-// Upto are the route and the lessons as the journal left them at the entry numbered seq, with that
-// entry; 0 is the journal as it stands. Up to a finish confirmed, they are what is known of each
-// node at the finish (entry 34): what came after it does not change them.
-func Upto(entries []journal.Entry, seq int64) (*route.Graph, *lesson.Lessons, error) {
-	before := entries
-	if seq > 0 {
-		i, found := slices.BinarySearchFunc(entries, seq, func(e journal.Entry, seq int64) int { return cmp.Compare(e.Seq, seq) })
-		if found {
-			i++
+// Point is a course at a point of its journal: its route and its lessons as the journal left them
+// there.
+type Point struct {
+	Route   *route.Graph
+	Lessons *lesson.Lessons
+}
+
+// Upto are the points of the journal at the entries numbered seqs, each with its entry, by the
+// number; 0 is the journal as it stands. Up to a finish confirmed, a point is what is known of each
+// node at the finish (entry 34): what came after it does not change it. The journal is walked once,
+// however many the points are, and no further than the last of them.
+func Upto(entries []journal.Entry, seqs ...int64) (map[int64]Point, error) {
+	points := slices.Compact(slices.Sorted(slices.Values(seqs)))
+	// The journal as it stands is the last point.
+	if len(points) > 0 && points[0] == 0 {
+		points = append(points[1:], 0)
+	}
+	out := make(map[int64]Point, len(points))
+	routes := route.NewReader()
+	lessons := lesson.NewReader(routes.Applied)
+	// reach keeps the first of the points left as the entries read so far leave the course.
+	reach := func() {
+		graph := routes.Graph()
+		out[points[0]] = Point{Route: graph, Lessons: lessons.Lessons(graph)}
+		points = points[1:]
+	}
+	for _, entry := range entries {
+		for len(points) > 0 && points[0] != 0 && points[0] < entry.Seq {
+			reach()
 		}
-		before = entries[:i]
+		if len(points) == 0 {
+			break
+		}
+		// The route first: the lessons ask it which of its changes were applied.
+		if err := routes.Add(entry); err != nil {
+			return nil, err
+		}
+		if err := lessons.Add(entry); err != nil {
+			return nil, err
+		}
 	}
-	graph, err := route.Read(before)
-	if err != nil {
-		return nil, nil, err
+	for len(points) > 0 {
+		reach()
 	}
-	lessons, err := lesson.Read(before, graph)
-	if err != nil {
-		return nil, nil, err
-	}
-	return graph, lessons, nil
+	return out, nil
 }

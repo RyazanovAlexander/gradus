@@ -356,7 +356,7 @@ func TestAKitOfTheLearnersOwnIsReadStrictly(t *testing.T) {
 		}, `"a\u200d", which gradus shows`},
 		"another id":                {func(s shelf) { s.edit("haskell/kit.yaml", "id: haskell", "id: ghc") }, `kit.yaml: the id is "ghc", not the name of its folder`},
 		"an id with the prefix":     {func(s shelf) { s.edit("haskell/kit.yaml", "id: haskell", "id: own-haskell") }, `kit.yaml: the id is "own-haskell", not the name of its folder`},
-		"a fault of the contract":   {func(s shelf) { s.edit("haskell/teacher.yaml", "limit:", "limits:") }, "teacher.yaml: yaml:"},
+		"a fault of the contract":   {func(s shelf) { s.edit("haskell/teacher.yaml", "limit:", "limits:") }, "teacher.yaml: line "},
 		"no example":                {func(s shelf) { s.remove("haskell/example") }, "there is no folder example"},
 		"no example and no command": {func(s shelf) { s.write("haskell/teacher.yaml", "commands: []\n"); s.remove("haskell/example") }, "there is no folder example"},
 		"no command":                {func(s shelf) { s.write("haskell/teacher.yaml", "commands: []\n") }, ""},

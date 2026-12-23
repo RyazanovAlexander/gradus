@@ -15,6 +15,7 @@ import {
     BUILD_FAILED,
     BUILD_STEPS,
     BUILDING,
+    bring,
     CHAT,
     COURSES,
     compare,
@@ -41,9 +42,12 @@ import {
     LESSON,
     launch,
     NO_IMAGE,
+    NO_LIMITS,
+    NO_SWAP_LIMIT,
     offline,
     outputOf,
     PAGE,
+    PODMAN,
     QUOTA_STREAM,
     record,
     SCREENS,
@@ -57,8 +61,10 @@ import {
     steps,
     style,
     textOf,
+    WAITING,
     workbench,
 } from '../screens.mjs';
+import { ask, contextFor } from '../token.mjs';
 import {
     ANSWER_TO_SCALE,
     ANSWERS,
@@ -90,6 +96,8 @@ import {
     TURNS,
     usageOf,
     VERDICT_WORDS,
+    WAITS,
+    waitOf,
 } from '../tutor.mjs';
 
 let browser;
@@ -276,7 +284,7 @@ test('startGradus passes the flags after its port', async (t) => {
     const echo = path.join(dir, 'echo');
     await fs.writeFile(
         echo,
-        `#!/bin/sh\necho "$@" > '${dir}/args'\necho 'gradus is at http://127.0.0.1:1/'\nexec sleep 30\n`,
+        `#!/bin/sh\necho "$@" > '${dir}/args'\necho 'gradus is at http://127.0.0.1:1/?token=5ec'\nexec sleep 30\n`,
         {
             mode: 0o755,
         },
@@ -292,7 +300,7 @@ test('startGradus gives gradus the environment it is given', async (t) => {
     const echo = path.join(dir, 'echo');
     await fs.writeFile(
         echo,
-        `#!/bin/sh\necho "$MARK" > '${dir}/mark'\necho 'gradus is at http://127.0.0.1:1/'\nexec sleep 30\n`,
+        `#!/bin/sh\necho "$MARK" > '${dir}/mark'\necho 'gradus is at http://127.0.0.1:1/?token=5ec'\nexec sleep 30\n`,
         {
             mode: 0o755,
         },
@@ -321,7 +329,8 @@ test('the docker of the comparison answers as a Docker with the image built, and
     const fake = await fakeDocker();
     t.after(() => fake.close());
     const run = (args, input) => docker(path.join(fake.bin, 'docker'), args, input);
-    assert.match(await run(['version', '--format', '{{.Server.Version}}']), /^\d+\.\d+\.\d+\n$/);
+    const { Server } = JSON.parse(await run(['version', '--format', '{{json .}}']));
+    assert.deepEqual(Server.Components, [{ Name: 'Engine', Version: '29.10.1' }]);
     assert.match(await run(['image', 'inspect', '--format', '{{.Id}}', 'gradus-course:1000-1000-0']), /^sha256:/);
     assert.equal(await run(['volume', 'create', 'gradus-cache-1000']), 'gradus-cache-1000\n');
     assert.equal(await run(['ps', '--all']), '');
@@ -354,14 +363,18 @@ test('the docker of the comparison answers in each of its modes as such a Docker
         assert.match(error.stderr, said);
         return error;
     };
-    const version = ['version', '--format', '{{.Server.Version}}'];
+    const version = ['version', '--format', '{{json .}}'];
     const inspect = ['image', 'inspect', '--format', '{{.Id}}', 'gradus-course:1000-1000-0'];
     await fake.mode('no-docker');
     await fails(version, /Cannot connect to the Docker daemon/);
     await fake.mode('no-access');
     await fails(version, /permission denied/);
+    // Podman's program, told by the time it was built, which Docker's calls BuildTime.
+    await fake.mode('podman');
+    const { Client, Server } = JSON.parse(await run(version));
+    assert.deepEqual([typeof Client.BuiltTime, Client.BuildTime, Server], ['string', undefined, undefined]);
     await fake.mode('not-built');
-    assert.match(await run(version), /^\d/);
+    assert.equal(JSON.parse(await run(version)).Server.Version, '29.10.1');
     await fails(inspect, /No such image: gradus-course:1000-1000-0/);
     // A build that fails writes the board's lines of one, and one in progress those of one going on.
     await fake.mode('failed');
@@ -390,6 +403,14 @@ test('the docker of the comparison answers in each of its modes as such a Docker
     await fake.mode('crashed');
     assert.equal(await run(['wait', 'x']), '137\n');
     assert.match(await run(inspect), /^sha256:/);
+    // What it says of the limits it holds.
+    const info = async () => JSON.parse(await run(['info', '--format', '{{json .}}']));
+    const all = { MemTotal: 8589934592, MemoryLimit: true, SwapLimit: true, PidsLimit: true };
+    assert.deepEqual(await info(), all);
+    await fake.mode('no-swap');
+    assert.deepEqual(await info(), { ...all, SwapLimit: false });
+    await fake.mode('no-limits');
+    assert.deepEqual(await info(), { ...all, MemoryLimit: false, SwapLimit: false, PidsLimit: false });
     // One that ends at once with 127, its words in its log, and nothing answers in it.
     await fake.says('broken', ['not found']);
     await fake.mode('broken');
@@ -492,7 +513,7 @@ test('startGradus says what gradus said when it ends before it is stopped', asyn
     const brief = path.join(dir, 'brief');
     await fs.writeFile(
         brief,
-        `#!/bin/sh\necho 'gradus is at http://127.0.0.1:1/'\nsleep 0.2\necho 'panic: boom' >&2\nexit 2\n`,
+        `#!/bin/sh\necho 'gradus is at http://127.0.0.1:1/?token=5ec'\nsleep 0.2\necho 'panic: boom' >&2\nexit 2\n`,
         {
             mode: 0o755,
         },
@@ -513,7 +534,9 @@ test('startGradus says nothing of a gradus it stopped itself', async (t) => {
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'gradus-screens-'));
     t.after(() => fs.rm(dir, { recursive: true, force: true }));
     const waits = path.join(dir, 'waits');
-    await fs.writeFile(waits, "#!/bin/sh\necho 'gradus is at http://127.0.0.1:1/'\nexec sleep 30\n", { mode: 0o755 });
+    await fs.writeFile(waits, "#!/bin/sh\necho 'gradus is at http://127.0.0.1:1/?token=5ec'\nexec sleep 30\n", {
+        mode: 0o755,
+    });
     const said = t.mock.method(console, 'error', () => {});
     const gradus = await startGradus(waits);
     await gradus.close();
@@ -541,6 +564,9 @@ test('every departure is seen in a state of its screen, and is a style or a step
     assert.equal(steps(BUILD_FAILED.departures).length, 1);
     assert.equal(steps(EMPTY.departures).length, 2);
     assert.equal(steps(KIT_WAITS.departures).length, 1);
+    assert.equal(steps(NO_LIMITS.departures).length, 1);
+    assert.equal(steps(PODMAN.departures).length, 1);
+    assert.equal(steps(NO_SWAP_LIMIT.departures).length, 2);
     assert.equal(steps(KIT_LIVES.departures).length, 2);
     assert.equal(steps(KIT_FAILED.departures).length, 1);
     assert.equal(steps(KIT_FALLEN.departures).length, 1);
@@ -576,9 +602,14 @@ test('the snapshots are of the size the mockup draws each screen at, its $previe
         if (parts.length === 0) {
             assert.deepEqual(size, screen.viewport, screen.name);
         } else {
-            // A sheet is no screen: a card on it is as wide as the chat of the course or of the lesson has it, and
-            // a dialog as wide as it is over a page.
-            assert.equal(size.width, screen === KIT_NARROW ? 388 : screen === KIT_DELETION ? 520 : 772, screen.name);
+            // A sheet is no screen: a card on it is as wide as the chat of the course or of the lesson has it,
+            // a dialog as wide as it is over a page, and the chat that waits for the tutor's words its whole column.
+            const widths = new Map([
+                [KIT_NARROW, 388],
+                [KIT_DELETION, 520],
+                [WAITING, 820],
+            ]);
+            assert.equal(size.width, widths.get(screen) ?? 772, screen.name);
             assert.ok(size.height < screen.viewport.height, screen.name);
         }
     }
@@ -836,6 +867,76 @@ test('the tutor counts the turns of the learner of each course, not the messages
     assert.equal(await ask([user('Go'), user('f')]), TURNS[3].text);
 });
 
+test('the tutor holds the last turn of a course that waits: its words come, and its stream does not end', {
+    timeout: 60_000,
+}, async (t) => {
+    const tutor = await serveTutor();
+    t.after(() => tutor.close());
+    // Asks for an answer and reads it: `words` gives those come so far, `ended` comes true with its end, and `stop`
+    // closes it, as gradus does when it stops.
+    const answer = async (messages) => {
+        const gone = new AbortController();
+        const response = await fetch(`${tutor.baseURL}/chat/completions`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ model: 'x', messages, stream: true }),
+            signal: gone.signal,
+        });
+        assert.equal(response.status, 200);
+        let text = '';
+        const read = async () => {
+            for await (const part of response.body.pipeThrough(new TextDecoderStream())) {
+                text += part;
+            }
+            return true;
+        };
+        const words = () =>
+            text
+                .split('\n\n')
+                .slice(0, -1)
+                .filter((each) => each.startsWith('data: {'))
+                .map((each) => JSON.parse(each.slice('data: '.length)).choices[0].delta.content ?? '')
+                .join('');
+        return { words, ended: read().catch(() => false), stop: () => gone.abort() };
+    };
+    // One that ends is waited for, however long it takes; one held gives its words, and nothing for a moment more.
+    const ends = async (messages, words) => {
+        const { ended, words: come } = await answer(messages);
+        assert.ok(await ended);
+        assert.equal(come(), words);
+    };
+    const holds = async (messages, words) => {
+        const { ended, words: come, stop } = await answer(messages);
+        while (come() !== words) {
+            assert.ok(words.startsWith(come()), come());
+            await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        const moment = new Promise((resolve) => setTimeout(resolve, 100, 'held'));
+        assert.equal(await Promise.race([ended, moment]), 'held');
+        stop();
+        assert.equal(await ended, false);
+    };
+    const user = (text) => ({ role: 'user', content: text });
+    const said = (text) => user(`2026-12-23 12:37 +00:00\n${text}\n\n[gradus]\nToday.`);
+    // A course of its own is made for each snapshot, by the same request: each begins at its first turn.
+    await holds([said(WAITS.words.ask)], '');
+    await holds([said(WAITS.words.ask)], '');
+    const [picture] = WAITS.picture.turns;
+    assert.match(picture.text, /\n```svg\n<svg [^>]*> $/);
+    await holds([said(WAITS.picture.ask)], picture.text);
+    // The turns before the last end, and so does the step after their tools.
+    const done = [{ role: 'assistant' }, { role: 'tool', content: 'x' }];
+    await ends([said(WAITS.lesson.ask)], WAITS.lesson.turns[0].text);
+    await ends([said(WAITS.lesson.ask), ...done], '');
+    await holds([said(WAITS.lesson.ask), ...done, user('b'), ...done, user('c')], '');
+    // The tutor is held at its work on a kit once it has read it.
+    await ends([said(WAITS.kit.ask)], '');
+    await holds([said(WAITS.kit.ask), ...done], '');
+    // The words of any other request begin no such course.
+    assert.equal(waitOf([user(`${WAITS.words.ask} И что с ней делать?`)]), undefined);
+    assert.equal(waitOf([{ role: 'system', content: WAITS.words.ask }]), undefined);
+});
+
 test('the tutor takes the course to the finish the mockup draws: the lessons, the proposals and the short lesson', () => {
     // After the mockup's lesson, its first check and the question in it, eight turns: its check, the lesson on
     // goroutine leaks, the lesson on design under constraints, the first proposal, the short lesson
@@ -884,9 +985,10 @@ test('the widgets of the tutor meet the schemas of gradus, which say what is sho
             run: path.join(internal, 'workspace', 'run.json'),
             propose_finish: path.join(internal, 'finish', 'propose_finish.json'),
             show_page: path.join(internal, 'pages', 'show_page.json'),
+            read_kit: path.join(internal, 'draft', 'read_kit.json'),
         })[name] ?? path.join(internal, 'widget', 'schemas', `${name}.json`);
     // The calls of each turn, and of the step after its results.
-    const steps = TURNS.flatMap((turn) => [
+    const steps = [...TURNS, ...Object.values(WAITS).flatMap(({ turns }) => turns)].flatMap((turn) => [
         ...turn.calls,
         ...(turn.next?.('Run run-0a: gofmt -l . exited with code 0, with no output.').calls ?? []),
     ]);
@@ -895,7 +997,7 @@ test('the widgets of the tutor meet the schemas of gradus, which say what is sho
         const schema = JSON.parse(await fs.readFile(schemaOf(call.name), 'utf8'));
         // Every key the schema requires, and none it does not describe: an optional one, as the steps of a lesson, may be.
         assert.ok(
-            schema.required.every((key) => key in call.input),
+            (schema.required ?? []).every((key) => key in call.input),
             `${call.name} gives every key its schema requires`,
         );
         assert.ok(
@@ -975,7 +1077,8 @@ async function hostile({ gradus, id }) {
         'a WebSocket on gradus’s origin': () => socket(`${gradus.replace('http', 'ws')}/ide/${id}/`),
         'a WebSocket of another course’s IDE': () => {
             const { port } = new URL(gradus);
-            return socket(`ws://2026-01-01-000000-aaaa.localhost:${port}/ide/2026-01-01-000000-aaaa/`);
+            const key = window.location.pathname.split('/')[3];
+            return socket(`ws://2026-01-01-000000-aaaa.localhost:${port}/ide/2026-01-01-000000-aaaa/${key}/`);
         },
         'the document of the lesson': () => window.parent.document.title,
         'take the tab': () => {
@@ -1016,14 +1119,14 @@ for (const bypassCSP of [false, true]) {
             const own = await serveGradus(binary, {
                 ide: '<!doctype html><title>hostile</title><p>A page of the container.</p>',
             });
-            const context = await browser.newContext({ bypassCSP });
+            const context = await contextFor(browser, own.url, { bypassCSP });
             try {
                 const lesson = await LESSON.prepare(browser, own.url);
                 const { origin } = new URL(own.url);
                 const id = new URL(lesson).pathname.split('/')[2];
                 const kept = async () => ({
-                    courses: await (await fetch(new URL('api/courses', own.url))).text(),
-                    settings: await (await fetch(new URL('api/settings', own.url))).text(),
+                    courses: await (await ask(new URL('api/courses', own.url))).text(),
+                    settings: await (await ask(new URL('api/settings', own.url))).text(),
                     journal: await fs.readFile(path.join(own.courses, id, 'state', 'journal.jsonl'), 'utf8'),
                 });
                 const before = await kept();
@@ -1110,14 +1213,14 @@ test('with gradus', withGradus, async (t) => {
             steps: steps(departures),
             mockup: mockupStep,
         });
-        await (state.reset ?? screen.reset)?.(gradus);
-        const actual = await shoot(browser, url, screen, state, look ? { style: look } : {});
+        const opened = await bring(gradus, url, screen, state);
+        const actual = await shoot(browser, opened, screen, state, look ? { style: look } : {});
         return (await compare(page, expected, actual)).pixels > 0;
     };
 
     await t.test('serveGradus keeps the courses in a folder of its own, and removes it when stopped', async () => {
         const own = await serveGradus(binary);
-        const course = await fetch(new URL('api/courses', own.url), {
+        const course = await ask(new URL('api/courses', own.url), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ request: 'Go' }),
@@ -1130,10 +1233,13 @@ test('with gradus', withGradus, async (t) => {
     });
 
     await t.test('gradus answers at the address it printed, and stops', async () => {
-        const own = await startGradus(binary);
-        assert.equal((await fetch(own.url)).status, 200);
+        const courses = await fs.mkdtemp(path.join(os.tmpdir(), 'gradus-screens-'));
+        t.after(() => fs.rm(courses, { recursive: true, force: true }));
+        const own = await startGradus(binary, { args: ['-courses', courses] });
+        assert.equal((await ask(own.url)).status, 200);
+        assert.equal((await fetch(own.url)).status, 401);
         await own.close();
-        await assert.rejects(fetch(own.url));
+        await assert.rejects(ask(own.url));
         await own.close();
     });
 
@@ -1148,6 +1254,9 @@ test('with gradus', withGradus, async (t) => {
         assert.ok(await differs(BUILDING, BUILDING.states[0], { look: '.ide-bar { height: 9px; }' }));
         assert.ok(await differs(FALLEN, FALLEN.states[0], { look: '.ide-card { padding-top: 25px; }' }));
         assert.ok(await differs(KIT_WAITS, KIT_WAITS.states[0], { look: '.ide-card { padding-top: 25px; }' }));
+        assert.ok(
+            await differs(NO_SWAP_LIMIT, NO_SWAP_LIMIT.states[0], { look: '.ide-strip { padding-left: 19px; }' }),
+        );
         assert.ok(await differs(KIT_LIVES, KIT_LIVES.states[0], { look: '.ide-strip { padding-left: 19px; }' }));
         assert.ok(await differs(FINISH_CHAT, FINISH_CHAT.states[0], { look: '.finish-item { gap: 11px; }' }));
         assert.ok(await differs(FINISHED_CHAT, FINISHED_CHAT.states[0], { look: '.chat-card-done { gap: 9px; }' }));
@@ -1166,6 +1275,28 @@ test('with gradus', withGradus, async (t) => {
         assert.ok(await differs(KIT_CONFIRMED, KIT_CONFIRMED.states[0], { look: '.kit-chat-built { gap: 9px; }' }));
         assert.ok(await differs(KIT_NARROW, KIT_NARROW.states[0], { look: '.kit-chat-purpose { padding: 1px; }' }));
         assert.ok(await differs(SETTINGS, SETTINGS.states[0], { look: '.settings-tile { padding-left: 15px; }' }));
+    });
+
+    // Each place where the learner waits is a piece of a screen of its own: a pixel in what stands around it is seen.
+    await t.test('a changed look around each place of waiting fails the comparison', async () => {
+        const looks = {
+            'the first words': '.chat-learner { padding-left: 19px; }',
+            'a picture': '.waiting-picture { aspect-ratio: 16 / 6.9; }',
+            'a lesson': '.lesson-pane { padding-left: 25px; }',
+            'a check, in the tasks': '.tasks-foot { gap: 9px; }',
+            'a check, on the card of the lesson': '.chat-lesson { gap: 13px; }',
+            'a course deleted': '.course-dialog-actions { gap: 11px; }',
+        };
+        assert.deepEqual(
+            WAITING.states.map((state) => state.name),
+            Object.keys(looks),
+        );
+        for (const state of WAITING.states) {
+            assert.ok(await differs(WAITING, state, { look: looks[state.name] }), state.name);
+        }
+        for (const state of KIT_CARD.states.filter(({ name }) => name.startsWith('the tutor at work'))) {
+            assert.ok(await differs(KIT_CARD, state, { look: '.waiting-kit-names { gap: 11px; }' }), state.name);
+        }
     });
 
     // The snapshots taken at once are what a loaded machine makes of one: drawn piece by piece (launch),

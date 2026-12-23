@@ -4,14 +4,17 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/RyazanovAlexander/gradus/internal/kittest"
 	"github.com/RyazanovAlexander/gradus/internal/provider"
+	"github.com/RyazanovAlexander/gradus/internal/provider/api"
 	"github.com/RyazanovAlexander/gradus/internal/widget"
 )
 
@@ -200,19 +203,19 @@ func TestARequestWithNoToolSendsNone(t *testing.T) {
 }
 
 func TestACallThatKeepsCallingRunsOutOfItsTurns(t *testing.T) {
-	streams := make([]string, 8)
+	streams := make([]string, api.MaxTurns)
 	for i := range streams {
 		streams[i] = fixture(t, "whole-calls.sse")
 	}
 	server, bodies := turnsServer(t, streams...)
 	events, err := callTools(t, New(Config{BaseURL: server.URL, Model: "m"}), toolsRequest())
-	if !errors.Is(err, provider.ErrTurns) || len(*bodies) != 8 {
+	if !errors.Is(err, provider.ErrTurns) || len(*bodies) != api.MaxTurns {
 		t.Errorf("ended with %v after %d requests", err, len(*bodies))
 	}
 	if _, ok := events[len(events)-1].(provider.ToolResult); !ok {
 		t.Errorf("the last event is %#v", events[len(events)-1])
 	}
-	if ids := read(t, (*bodies)[7]).Messages; ids[len(ids)-1]["tool_call_id"] != "gradus_7_2" {
+	if ids := read(t, (*bodies)[api.MaxTurns-1]).Messages; ids[len(ids)-1]["tool_call_id"] != fmt.Sprintf("gradus_%d_2", api.MaxTurns-1) {
 		t.Errorf("the last result given back is %v", ids[len(ids)-1])
 	}
 }
@@ -281,6 +284,107 @@ func TestAMessageHasItsContentButOneOfCallsAlone(t *testing.T) {
 		got, err := json.Marshal(c.message)
 		if err != nil || string(got) != c.want {
 			t.Errorf("%+v is %s, %v; want %s", c.message, got, err, c.want)
+		}
+	}
+}
+
+// The turn a model thought before is thinking.sse, as llama.cpp b13368 streams Qwen4-35B-A3B: comments
+// that keep the connection, a first piece whose content is null, the thought in reasoning_content,
+// the text, a call whose input comes in pieces, the end with "tool_calls", the tokens with no choice.
+
+func TestWhatTheModelThoughtIsGivenBackWithinTheCallAlone(t *testing.T) {
+	server, bodies := turnsServer(t, fixture(t, "thinking.sse"), fixture(t, "answer.sse"))
+	events, err := callTools(t, New(Config{BaseURL: server.URL, Model: "m"}), toolsRequest())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range events {
+		if d, ok := e.(provider.Delta); ok && strings.Contains(d.Text, "Learner") {
+			t.Errorf("the thought is given as the text: %#v", d)
+		}
+	}
+	second := read(t, (*bodies)[1]).Messages
+	turn := second[len(second)-2]
+	if turn["reasoning_content"] != "Learner wants Go." || turn["content"] != "Начнём." || turn["reasoning"] != nil {
+		t.Errorf("the turn given back is %v", turn)
+	}
+	for _, m := range read(t, (*bodies)[0]).Messages {
+		if _, ok := m["reasoning_content"]; ok {
+			t.Errorf("a message of the history has a thought: %v", m)
+		}
+	}
+}
+
+func TestAServerThatRefusesAThoughtIsGivenNone(t *testing.T) {
+	var given []bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Error(err)
+		}
+		messages := read(t, body).Messages
+		with := false
+		for _, m := range messages {
+			_, has := m["reasoning_content"]
+			with = with || has
+		}
+		given = append(given, with)
+		if with {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(w, `{"error":{"message":"messages.2: property 'reasoning_content' is unsupported"}}`)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		if messages[len(messages)-1]["role"] == "tool" {
+			_, _ = io.WriteString(w, fixture(t, "answer.sse"))
+			return
+		}
+		_, _ = io.WriteString(w, fixture(t, "thinking.sse"))
+	}))
+	t.Cleanup(server.Close)
+	a := New(Config{BaseURL: server.URL, Model: "strict"})
+	for range 2 {
+		events, err := callTools(t, a, toolsRequest())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if last := events[len(events)-1]; last != provider.Event(provider.Message{Text: "Привет! Зачем вам Go?"}) {
+			t.Errorf("the call ended with %#v", last)
+		}
+	}
+	// The first call gives the thought back, is refused and goes on without; the second gives none.
+	if !reflect.DeepEqual(given, []bool{false, true, false, false, false}) {
+		t.Errorf("the requests gave the thought back: %v", given)
+	}
+}
+
+func TestAThoughtIsGivenBackUnderTheNameItCameBy(t *testing.T) {
+	call := `"tool_calls":[{"index":0,"id":"c","function":{"name":"ask_text","arguments":"{\"title\":\"Go?\"}"}}]`
+	for _, c := range []struct {
+		delta string
+		want  map[string]any
+	}{
+		{`"reasoning":"Hm."`, map[string]any{"reasoning": "Hm."}},
+		{`"reasoning":"Hm.","reasoning_content":"Hm."`, map[string]any{"reasoning": "Hm.", "reasoning_content": "Hm."}},
+		{`"reasoning":null,"reasoning_content":{"text":"Hm."}`, map[string]any{}},
+		{`"content":""`, map[string]any{}},
+	} {
+		stream := `data: {"model":"m","choices":[{"index":0,"delta":{` + c.delta + `}}]}` + "\n\n" +
+			`data: {"model":"m","choices":[{"index":0,"delta":{` + call + `},"finish_reason":"tool_calls"}]}` + "\n\n" + "data: [DONE]\n\n"
+		server, bodies := turnsServer(t, stream, fixture(t, "answer.sse"))
+		if _, err := callTools(t, New(Config{BaseURL: server.URL, Model: "m"}), toolsRequest()); err != nil {
+			t.Fatalf("%s: %v", c.delta, err)
+		}
+		messages := read(t, (*bodies)[1]).Messages
+		got := map[string]any{}
+		for _, name := range []string{"reasoning", "reasoning_content"} {
+			if v, ok := messages[len(messages)-2][name]; ok {
+				got[name] = v
+			}
+		}
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%s is given back as %v, want %v", c.delta, got, c.want)
 		}
 	}
 }

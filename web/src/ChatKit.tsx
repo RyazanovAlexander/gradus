@@ -27,12 +27,12 @@ import {
     putBackKit,
     runExample,
     ServerError,
-    TutorBusy,
     type WatchEnvironment,
     watchEnvironment,
 } from './api';
 import { useEnvironment, useHeldFocus } from './environment';
 import { MarksFault } from './Faults';
+import { failureOf } from './failure';
 import { useLanguage, useText } from './i18n';
 import { CheckIcon } from './icons';
 import { viewOf } from './ide';
@@ -188,7 +188,7 @@ export function ChatKit({
                 refuse(error.why);
                 return;
             }
-            setFailure(error instanceof TutorBusy ? t.chatKit.busy : t.ownKit.confirmFailed);
+            setFailure(failureOf(error, t, { busy: t.chatKit.busy, failed: t.ownKit.confirmFailed }));
         } finally {
             pressed.current = false;
             setBusy(false);
