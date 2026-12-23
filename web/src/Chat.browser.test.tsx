@@ -662,6 +662,19 @@ describe('Chat in the browser', () => {
         expect(window.scrollY).toBe(0);
     });
 
+    it('follows a formula drawn after the words around it', async () => {
+        const s = await opened();
+        await s.entries(...many(), entry(41, 'call.started', { cause: 40, provider: 'openai' }));
+        const rows = Array.from({ length: 12 }, () => '\\frac{a}{b} \\\\').join('\n');
+        await s.give(
+            { kind: 'call', call: 41 },
+            { kind: 'delta', call: 41, text: `$$\\begin{matrix}${rows}\\end{matrix}$$` },
+        );
+        // Its source first, while what draws it is loaded, then the formula, higher than the source.
+        await vi.waitFor(() => expect(document.querySelector('.chat-turn math')).not.toBeNull());
+        expect(bottom()).toBe(true);
+    });
+
     it('follows the conversation still when the word of a scroll comes just as a turn is drawn', async () => {
         const s = await opened();
         await s.entries(...many());

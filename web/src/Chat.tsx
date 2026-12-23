@@ -94,6 +94,7 @@ import {
     reduce,
     runsOf,
 } from './conversation';
+import { GrownContext } from './Formula';
 import { failureOf } from './failure';
 import { GrowingField } from './GrowingField';
 import { useText } from './i18n';
@@ -796,7 +797,8 @@ export function ChatColumn({
     // drawn, there is no line.
     let marked = fresh === null;
     const items = (
-        <>
+        // A formula may be drawn after the words around it, and make the conversation longer.
+        <GrownContext.Provider value={followEnd}>
             {children}
             {conversation.items.slice(from).flatMap((item) => {
                 const drawn = draw(item);
@@ -830,7 +832,7 @@ export function ChatColumn({
                     {t.chat.lost}
                 </p>
             )}
-        </>
+        </GrownContext.Provider>
     );
 
     return (

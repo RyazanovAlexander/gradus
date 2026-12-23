@@ -218,8 +218,9 @@ The agent loop is the only place where the model runs.
   drawn by their Markdown, with TanStack Markdown, with no picture by its
   address and with HTML as text, their blocks of code highlighted, in the
   language each names, in the colours of the lesson's IDE and each with an
-  action that copies it, and a block of SVG drawn as the picture it holds,
-  an image that loads nothing (entry 24); the learner's are text.
+  action that copies it, a block of SVG drawn as the picture it holds,
+  an image that loads nothing, and their formulas in LaTeX drawn, by Temml
+  into MathML (entry 24); the learner's are text.
 - **The course's page** (entry 32 of the decision log): a course with a
   route opens it. It shows the goal, the lesson to continue with
   «Продолжить урок», and the route: the whole graph to the finish, the far

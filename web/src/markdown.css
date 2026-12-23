@@ -83,6 +83,12 @@
     width: 100%;
 }
 
+/* The source of a formula on its own, while the model writes it or when it cannot be drawn (Formula.tsx). */
+.md .md-formula-source {
+    display: block;
+    white-space: pre-wrap;
+}
+
 /*
  * A block of code (Code.tsx): on the ground of the IDE's editor, its tokens in the colours of the
  * IDE's theme, «Default Dark Modern» (DECISIONS.md, entry 24, decided on 2026-12-14), a tab four

@@ -1245,6 +1245,60 @@ Rejected:
 - **the new classes in the colour of the text**: tags, a diff and
   Markdown not highlighted.
 
+**Decided since, on 2026-12-23: the formulas of the tutor's text.** The
+owner chose Temml and allowed the dependency; the rest is by the
+orchestrator of the epic, at the owner's word. LaTeX in the tutor's words is
+drawn as formulas, in the chat, the theory, the tasks and wherever else the
+tutor's Markdown is, by **Temml**, `temml` 0.14.1 (MIT, no package of its
+own), which makes MathML, drawn by the browser itself:
+
+- **A chunk of its own**, 61 KB gzipped with 1 KB of its look, loaded once,
+  when the first formula is drawn. Until it comes, when it cannot be had,
+  and for LaTeX Temml does not read, the formula is its source.
+- **What is a formula**: `$…$` and `\(…\)` within a line, `$$…$$`, and
+  `\[…\]` on lines of its own; never in code. A dollar is also money and the
+  shell's, so a pair of them holds a formula only when no space is inside
+  its marks, no Latin letter, digit or underscore stands before the first or
+  after the last — but for an ending, `$n$th` —, and it is not an amount
+  with a word somewhere after it: `$5 and $10`, `$5/month or 10$`,
+  `$HOME/bin:$PATH` and `$1,$2` stay text. An empty line ends the search for
+  the end of `$$`; words after it on its line go on as the paragraph's.
+- **Elements, no HTML of a string**, as the rest of the text. Temml is told
+  to trust nothing: LaTeX that asks for a link, a picture, a class or a
+  style is its source; a label takes no id and a reference no link; a
+  macro lives in its own formula; a size is bounded.
+- **While the model writes**, a formula closed is drawn, and one on lines of
+  its own not closed yet is its source, none of its signs taken for the
+  Markdown's. It stays the element it was as the text goes on.
+- **A long formula**: one on its own scrolls sideways in its box, as a table;
+  one within a line breaks after its signs, but in WebKit, and one that
+  nothing breaks scrolls with its paragraph, its list or the title of its
+  card.
+- **The fonts are the system's**: Cambria Math, STIX Two Math, Noto Sans Math
+  or another made for mathematics, and with none the text's own, plainer
+  in its roots and integrals. Such a machine often lacks some alphabets of
+  mathematics too — the slanted Greek, the bold slanted, the script, the
+  Fraktur —, and the browser would draw their letters as empty boxes: gradus
+  finds it out by the width of the letters, alphabet by alphabet, and gives
+  the usual letters in that look.
+- **The look is gradus's own**, `web/src/formula.css`: the rules of Temml's
+  classes a lesson needs, without its font of script letters and its
+  numbers of equations, which would count through all the messages. Its parts
+  for Chromium, for Firefox and for WebKit differ, as their MathML does.
+  WebKit stays the plainest: it strikes a single letter out by a line hard to
+  see, and draws no angle of a phase.
+- **The cards that ask**: the title and the options of a question draw their
+  formulas, and no other Markdown.
+- **The license**: Temml's one file holds two works under Apache-2.0,
+  mhchem and physics, which its license does not name. `licenses.json`
+  names them, in its list `embedded`, with their notices, for this version
+  of Temml: `ci-web-licenses` fails on another until they are read anew.
+
+Rejected: **KaTeX**, by the owner: it needs its styles and its fonts in the
+binary; **a font of mathematics in the binary**, for the same reason, those
+measured being hundreds of kilobytes; **Temml's own style sheet**, whose
+names of STIX Chromium did not find, with a font and with counters.
+
 ## 25. Pages under a rail; the first screen asks what to learn and why — Accepted
 
 Decided on 2026-12-07, for what the first screen to be built needs: the
@@ -7641,7 +7695,8 @@ the compiler compiles (below, "Decided in the task of the compilers kit").
     of gradus. Its `prompt.md` says so, as a fact: a formula there is
     written in Unicode, a derivation lies in a file of the lesson or on a
     page of the lesson, where the browser draws MathML with no script.
-    Formulas drawn in the chat are a row of the debt (D32 of the plan).
+    Since 2026-12-23 gradus draws them (entry 24), and the prompts of this
+    kit and of the LLM kit say so.
     Rejected: **a task before the kit** that draws `$…$` in the chat by
     KaTeX or Temml, a dependency more in the binary, the kit waiting for it.
   - **A kit of no extension keeps a manifest of none**: the folder of

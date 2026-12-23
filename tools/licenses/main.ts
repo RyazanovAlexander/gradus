@@ -10,9 +10,11 @@
 // ships no license file takes the text licenses.json keeps for it, its list "texts", and so does an
 // optional one, which npm may not install on every platform: NOTICE is the same on all. A package or a
 // Go library that ships a file of notices, NOTICE or NOTICE.md, beside its license has it after it.
-// A file of others the binary embeds, neither a Go module nor an npm package, is named by
+// Work of others the binary embeds and neither report names — a file of no Go module and of no npm
+// package, or what an npm package builds into its own file and does not say — is named by
 // licenses.json's list "embedded", with the text of its license, and comes after the Go libraries;
-// check fails on one whose license the allowed ones do not satisfy, or that is not in the repository.
+// check fails on one whose license the allowed ones do not satisfy, whose file is not there, or whose
+// npm package has another version in package-lock.json.
 
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -244,7 +246,16 @@ function plain(text: string): string {
  * license; one whose file is not in the repository fails, so that its entry does not outlive it.
  */
 function embeddedFiles(root: string): NoticeEntry[] {
+    const lock = readJson(root, 'package-lock.json') as Lock;
     return parseEmbedded(readJson(root, 'licenses.json')).map(({ name, version, license, path, file }) => {
+        // A file of an npm package is of the version installed, or its license was read of another.
+        const [folder] = /^node_modules\/(?:@[^/]+\/)?[^/]+/.exec(path) ?? [];
+        const installed = folder === undefined ? version : lock.packages?.[folder]?.version;
+        if (installed !== version) {
+            throw new Error(
+                `licenses.json: the embedded ${name} is named of version ${version}, and package-lock.json has ${folder} ${installed ?? 'of none'}: read its license anew`,
+            );
+        }
         let embedded: boolean;
         try {
             embedded = statSync(join(root, path)).isFile();

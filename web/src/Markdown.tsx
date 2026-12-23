@@ -11,12 +11,15 @@
 // drawn as text. The message the model is still writing is drawn as it stands, its last block cut
 // where it is not yet whole. A block of code is highlighted, and copied by an action of its own, as
 // decided on 2026-12-14 (Code.tsx); its code is drawn whole as it grows, not the library's groups of
-// lines, which it keeps only with no code of gradus's own.
+// lines, which it keeps only with no code of gradus's own. A formula in LaTeX is drawn, as decided on
+// 2026-12-23 (formulas.ts, Formula.tsx).
 import { streamingMarkdownExtension } from '@tanstack/markdown/extensions/streaming';
 import { type MarkdownComponentProps, Markdown as Render } from '@tanstack/markdown/react';
 import { memo } from 'react';
 
 import { Code, CodeBlock, PathLinksContext } from './Code';
+import { Formula } from './Formula';
+import { FORMULA, formulasExtension } from './formulas';
 import { WritingContext } from './Picture';
 import './theme.css';
 import './markdown.css';
@@ -68,9 +71,10 @@ const components = {
     h6: Heading,
     li: Item,
     pre: CodeBlock,
+    [FORMULA]: Formula,
 };
-const streaming = [streamingMarkdownExtension()];
-const whole: never[] = [];
+const streaming = [streamingMarkdownExtension(), formulasExtension(true)];
+const whole = [formulasExtension(false)];
 
 /**
  * The text drawn by its Markdown, in a block of the class md and the one given; writing, as the model writes it.

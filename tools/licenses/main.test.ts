@@ -316,6 +316,26 @@ describe('embedded', () => {
         });
     });
 
+    it('takes a file of an npm package of the version installed alone', () => {
+        write('node_modules/react/other.js', '');
+        const other = { ...file, name: 'react other.js', path: 'node_modules/react/other.js' };
+        writeEmbedded([{ ...other, version: '19.0.0' }]);
+        expect(run(['notice', go()], root)).toMatchObject({ code: 0 });
+        expect(readFileSync(join(root, 'NOTICE'), 'utf8')).toContain('react other.js 19.0.0 — Apache-2.0');
+        writeEmbedded([{ ...other, version: '18.0.0' }]);
+        expect(run(['notice', go()], root)).toEqual({
+            code: 1,
+            messages: [
+                'licenses.json: the embedded react other.js is named of version 18.0.0, and package-lock.json has node_modules/react 19.0.0: read its license anew',
+            ],
+        });
+        writeEmbedded([{ ...other, path: 'node_modules/gone/other.js' }]);
+        expect(run(['notice', go()], root)).toMatchObject({
+            code: 1,
+            messages: [expect.stringContaining('package-lock.json has node_modules/gone of none')],
+        });
+    });
+
     it('fails on a file under a license the allowed ones do not satisfy, or under none SPDX knows', () => {
         writeEmbedded([{ ...file, license: 'GPL-3.0-only' }]);
         run(['notice', go()], root);

@@ -9,11 +9,13 @@ Markdown, beside the file, draws them by KaTeX, which knows the commands of LaTe
 but not its packages and not `\newcommand` across formulas; a task or a theory of the lesson
 written as a Markdown file of its folder is drawn there the same way. `read_file` gives you the
 file as the learner wrote it, its LaTeX as text.
-The chat and the theory of a lesson in gradus draw Markdown with no formulas: `$x^2$` stays as it
-is written. A formula there reads as text in Unicode — x², √(x + 1), ∑ₖ₌₁ⁿ k², ∫₀¹ f(x) dx,
-lim_{x→0}, A⁻¹ —, and a derivation of several lines lies better in a Markdown file of the lesson,
-or on a page of the lesson (`show_page`), where the browser draws MathML, `<math>…</math>`, with
-no script.
+The chat, the theory and the tasks of a lesson in gradus draw the same LaTeX, by Temml: `$…$` within a
+line, `$$…$$` on lines of their own, `aligned`, `cases` and matrices among them. The title and the
+options of a card that asks draw their formulas too. A formula Temml does not read is shown as its
+source, a macro defined in a formula lives in that formula alone, and in a table a `|` ends the cell,
+where `\vert` or `\mid` does not. The column of the chat is narrow: a formula wider than it scrolls
+sideways. On a page of the lesson (`show_page`) the browser draws MathML, `<math>…</math>`, with no
+script.
 SymPy computes in symbols: it simplifies, solves, differentiates, integrates, takes limits and
 sums, and works with matrices. `simplify(answer - expected)` gives 0 for two forms of one answer
 where it can prove them equal, and an expression it could not reduce otherwise, which is no proof

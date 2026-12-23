@@ -184,7 +184,7 @@ course, and the chat of a course, which shows the conversation with the tutor
 as the course's stream gives it, the tutor's words drawn by their Markdown
 with TanStack Markdown, their blocks of code highlighted by TanStack
 Highlight and copied by an action of each, its blocks of SVG drawn as
-pictures, with the cards of the tutor's widgets, of
+pictures and its formulas in LaTeX by Temml, into MathML, with the cards of the tutor's widgets, of
 its lessons, of its verdicts, of its proposals of the finish, of the kits it
 wrote and its ready replies, sends the learner's messages and answers,
 confirms the course's goal, its finish and a kit, by what the page of the kit

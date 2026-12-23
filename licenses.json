@@ -33,6 +33,14 @@
             "path": "internal/container/seccomp/default.json",
             "file": "tools/licenses/texts/moby-profiles.txt",
             "reason": "Docker's default profile of seccomp, byte for byte, which gradus embeds and extends by its rules for a kit that widens its container's boundary by namespaces, aslr or perf (DECISIONS.md, entry 44). It is a file of Docker's repository of profiles, not a Go module: go-licenses does not see it. The text is that repository's LICENSE at the same commit; the repository has no NOTICE."
+        },
+        {
+            "name": "temml contrib/mhchem and contrib/physics",
+            "version": "0.14.1",
+            "license": "Apache-2.0",
+            "path": "node_modules/temml/contrib/mhchem/mhchem.js",
+            "file": "tools/licenses/texts/temml-contrib.txt",
+            "reason": "The npm package temml, under MIT, builds into its one file two works of others under Apache-2.0, mhchem and physics, which its LICENSE does not name and its package.json does not say (DECISIONS.md, entry 24). The text is their own notices, as Temml's files hold them, and that license; neither has a NOTICE. Bound to this version of temml: a later one may hold other works, and is read anew."
         }
     ]
 }

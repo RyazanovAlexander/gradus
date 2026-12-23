@@ -26,6 +26,7 @@ import './theme.css';
 import './finish.css';
 import { CourseNotFound, type Entry, type RouteNode, ServerError, TutorBusy } from './api';
 import { exitOf, type Run, type Shown, type Verdict } from './conversation';
+import { WithFormulas } from './Formula';
 import { failureOf } from './failure';
 import { finishTime, unproven } from './finish';
 import { counts } from './graph';
@@ -226,7 +227,7 @@ function Answering<A extends Answer>({
     return (
         <section className="chat-card" aria-labelledby={heading}>
             <h2 id={heading} className="chat-card-title">
-                {title}
+                <WithFormulas text={title} />
             </h2>
             {hint !== undefined && <p className="chat-card-hint">{hint}</p>}
             {fields(value, setDraft, heading)}
@@ -337,7 +338,9 @@ function ChoiceFields({
                     change({ chosen });
                 }}
             />
-            <span>{option}</span>
+            <span>
+                <WithFormulas text={option} />
+            </span>
         </label>
     ));
     // A group of radio buttons or of check boxes, named by the card's title.
