@@ -216,7 +216,8 @@ func TestTheSubcommandServesTheToolsOfTheChat(t *testing.T) {
 // one, a lesson opens on the route so changed, a file is written into its folder, and a verdict
 // closes it: the server keeps what the call did in its memory.
 func TestTheToolsOfACallShareItsRoute(t *testing.T) {
-	s := serve(t, serverArgs(newCourse(t, true)))
+	folder, call := newCourse(t, true)
+	s := serve(t, serverArgs(folder, call))
 	want := append(chat(), route.Name, lesson.Name, lesson.VerdictName, pages.Name, finish.Name, workspace.WriteName, workspace.ReadName, workspace.RunName)
 	slices.Sort(want)
 	if names := s.tools(); !slices.Equal(names, want) {
@@ -237,6 +238,19 @@ func TestTheToolsOfACallShareItsRoute(t *testing.T) {
 	}
 	if text, failed := s.call(workspace.WriteName, `{"path":"one/main.go","content":"package one"}`); failed {
 		t.Errorf("write_file in the lesson gave %q", text)
+	}
+	// What the learner wrote over it since stays until the call has read it.
+	if err := os.WriteFile(filepath.Join(course.WorkspacePath(folder), "one", "main.go"), []byte("package learner"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if text, failed := s.call(workspace.WriteName, `{"path":"one/main.go","content":"package two"}`); !failed || !strings.Contains(text, "has changed since") {
+		t.Errorf("write_file over the learner's edit gave %q, %v", text, failed)
+	}
+	if text, failed := s.call(workspace.ReadName, `{"path":"one/main.go"}`); failed || !strings.HasSuffix(text, "\npackage learner") {
+		t.Errorf("read_file gave %q, %v", text, failed)
+	}
+	if text, failed := s.call(workspace.WriteName, `{"path":"one/main.go","content":"package two"}`); failed {
+		t.Errorf("write_file once the file is read gave %q", text)
 	}
 	// A verdict on a run the call never ran is refused; one on none is kept, judged, and closes the
 	// lesson for the call's later writes.

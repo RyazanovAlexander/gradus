@@ -341,7 +341,7 @@ func TestTheToolsOfExecutionWorkOnTheCoursesWorkspace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if text, failed := byName(t, tools, workspace.ReadName).Run(context.Background(), json.RawMessage(`{"path":"lesson/main.go"}`)); failed || text != "package main\n" {
+	if text, failed := byName(t, tools, workspace.ReadName).Run(context.Background(), json.RawMessage(`{"path":"lesson/main.go"}`)); failed || !strings.HasSuffix(text, ", page 1 of 1:\npackage main\n") {
 		t.Errorf("read_file = %q, %v", text, failed)
 	}
 	if text, failed := byName(t, tools, workspace.WriteName).Run(context.Background(), json.RawMessage(`{"path":"lesson/main.go","content":""}`)); !failed || !strings.Contains(text, "no lesson is open") {
@@ -425,6 +425,100 @@ func TestTheToolsOfACallShareItsLesson(t *testing.T) {
 	}
 	if text, failed := byName(t, tools, lesson.Name).Run(context.Background(), json.RawMessage(`{"node":"b","title":"T","dir":"one/two","theory":"Т","task":"З"}`)); !failed || !strings.Contains(text, "earlier lesson") {
 		t.Errorf("start_lesson in the folder of the journal's lesson = %q, %v", text, failed)
+	}
+}
+
+// What the tutor saw of the open lesson's files in earlier calls, and what the learner's checks gave it,
+// the journal holds: a file as it was then is written over with no reading of it, one that has changed
+// since, or that no result says was seen, is not (DECISIONS.md, entry 38).
+func TestAWriteKnowsWhatEarlierCallsSaw(t *testing.T) {
+	store, id, call := newCourse(t, true)
+	folder := store.Folder(id)
+	add := func(by journal.Author, typ string, data any) int64 {
+		t.Helper()
+		entry, err := store.Append(id, by, typ, data)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return entry.Seq
+	}
+	called := func(name string, input map[string]any) int64 {
+		t.Helper()
+		raw, err := json.Marshal(input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return add(journal.Model, widget.TypeTool, widget.ToolCall{Call: call, Name: name, Input: raw})
+	}
+	result := func(tool int64, text string, failed bool) {
+		t.Helper()
+		add(journal.Gradus, widget.TypeResult, widget.Result{Call: call, Tool: tool, Text: text, Failed: failed})
+	}
+	wrote := func(path, content string, failed bool) {
+		t.Helper()
+		result(called(workspace.WriteName, map[string]any{"path": path, "content": content}), "said", failed)
+	}
+	load := func() []provider.Tool {
+		t.Helper()
+		call = add(journal.Gradus, "call.started", map[string]any{"cause": 1, "provider": "fake"})
+		tools, err := Load(Server{Folder: folder, Call: call}, kittest.Registry(t).Now(), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tools
+	}
+	result(called(route.Name, map[string]any{"reason": "r", "add": []map[string]string{{"node": "a", "title": "A"}}}), "done", false)
+	opened := called(lesson.Name, map[string]any{"node": "a", "title": "T", "dir": "one", "theory": "Т", "task": "З"})
+	result(opened, "done", false)
+
+	long := strings.Repeat("a line of the file\n", 3000)
+	files := map[string]string{
+		"wrote": "tutor's", "edited": "learner's", "unseen": "learner's", "handed": "learner's", "refused": "learner's",
+		"lost": "tutor's", "long": long, "late": "second",
+	}
+	if err := os.MkdirAll(filepath.Join(course.WorkspacePath(folder), "one"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(course.WorkspacePath(folder), "one", name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	wrote("one/wrote", "tutor's", false)
+	wrote("one/edited", "tutor's", false)
+	// Written by the learner, handed in, and a write of the tutor's after it refused.
+	add(journal.Learner, lesson.TypeChecked, lesson.Checked{Lesson: opened, Snapshot: workspace.Snapshot{Files: []workspace.Text{{Path: "one/handed", Text: "learner's"}}}})
+	wrote("one/handed", "tutor's", true)
+	wrote("one/refused", "learner's", true)
+	// A write whose result never came, and two whose results came in another order.
+	called(workspace.WriteName, map[string]any{"path": "one/lost", "content": "tutor's"})
+	first := called(workspace.WriteName, map[string]any{"path": "one/late", "content": "first"})
+	second := called(workspace.WriteName, map[string]any{"path": "one/late", "content": "second"})
+	result(second, "said", false)
+	result(first, "said", false)
+	// A long file, a page a call.
+	for page := 1; page <= 2; page++ {
+		read := map[string]any{"path": "one/long", "page": page}
+		raw, err := json.Marshal(read)
+		if err != nil {
+			t.Fatal(err)
+		}
+		text, failed := byName(t, load(), workspace.ReadName).Run(context.Background(), raw)
+		if failed {
+			t.Fatal(text)
+		}
+		result(called(workspace.ReadName, read), text, false)
+	}
+
+	tools := load()
+	for name, why := range map[string]string{
+		"wrote": "", "handed": "", "lost": "", "late": "", "long": "", "new": "",
+		"edited": "has changed since", "unseen": "have not seen", "refused": "have not seen",
+	} {
+		text, failed := byName(t, tools, workspace.WriteName).Run(context.Background(), json.RawMessage(`{"path":"one/`+name+`","content":"next"}`))
+		if failed != (why != "") || !strings.Contains(text, why) {
+			t.Errorf("%s: %q, failed %v, want %q", name, text, failed, why)
+		}
 	}
 }
 

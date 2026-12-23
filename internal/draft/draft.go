@@ -28,10 +28,8 @@ const (
 	ShowName  = "show_kit"
 )
 
-// maxSaid is the bound of a result, in bytes. The engines cut a longer one: Claude Code gives the model
-// the first 2 KB of one past 50,000 characters, measured on 2.1.354, and Codex cuts the middle out of
-// one past 10,000 tokens, which it counts as 4 bytes each of the result as JSON; a kit's files as JSON
-// are up to an eighth longer (DECISIONS.md, entry 45).
+// maxSaid is the bound of a result, in bytes: a kit's files as JSON are up to an eighth longer, and
+// within provider.ResultLimit, past which the engines cut a result (DECISIONS.md, entry 45).
 const maxSaid = 34 << 10
 
 // maxList bounds a list of files in a result, and maxFault a fault, which may quote a file, in bytes.
@@ -299,18 +297,7 @@ func tellPaths(kit found, paths []string, page int) (string, error) {
 // pagesOf are the pages of the file's text, each of whole lines, as many as fit in a result; a line
 // longer than a page is cut. A file that is no text has one page, which says so.
 func pagesOf(file kits.File) []string {
-	const room = maxSaid - 4<<10
-	text := textOf(file)
-	var pages []string
-	for len(text) > room {
-		end := strings.LastIndexByte(text[:room], '\n') + 1
-		if end == 0 {
-			for end = room; text[end]&0xC0 == 0x80; end-- {
-			}
-		}
-		pages, text = append(pages, text[:end]), text[end:]
-	}
-	return append(pages, text)
+	return provider.Pages(textOf(file), maxSaid-4<<10)
 }
 
 // contractOf is the contract, with what it says of the kits a course may take: the keys of the

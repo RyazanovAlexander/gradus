@@ -456,7 +456,9 @@ The agent loop is the only place where the model runs.
   program is the container's toolchain. The allowlist alone would not hold:
   `go test` runs the code the model wrote. `write_file` writes only in the
   folder of the lesson open when it writes — one the same call may have
-  opened —, and with none open it writes nothing; `start_lesson` makes a
+  opened —, and with none open it writes nothing; it replaces a file only
+  while the file is as the tutor last saw it, so the learner's edits since
+  then stay, and `read_file` gives a long file in pages (entry 38); `start_lesson` makes a
   new folder, never one that holds or lies inside an earlier lesson's.
   This is a safety boundary, not a pedagogical one. The chat has none of
   them.

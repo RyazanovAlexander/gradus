@@ -70,7 +70,9 @@ words it is told in (entry 45) —, all checked against their JSON Schema by
 as `gradus mcp` with the course's folder, the call and gradus's own
 address, and which runs their calls one at a time, in the order they came;
 `internal/workspace` holds the tools of execution — `write_file`,
-`read_file` and `run` on the course's `workspace/`, and the snapshot of a
+`read_file`, a long file in pages, and `run` on the course's `workspace/`, with
+what the tutor has seen of its files, so that a write replaces no edit of the
+learner's it has not (entry 38), and the snapshot of a
 lesson's folder that «Проверить» hands in —; `run` runs its command in the
 course's container, in gradus or, from `gradus mcp`, through gradus's own
 `/api/courses/{id}/run`. A kit is a folder `kits/<id>/` (entry 41), which

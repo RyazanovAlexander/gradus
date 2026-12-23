@@ -16,7 +16,7 @@ arrow's id is that shape's or arrow's label; an arrow joins the elements its `st
 `endBinding` name by `elementId`, and points where `endArrowhead` is set; an element in a frame
 has its `frameId`; an element removed may stay with `"isDeleted": true`. Each element is some forty
 fields, so a drawing of a few dozen shapes is tens of kilobytes, and `read_file` reads a file of 64
-KB at most.
+KB at most, a long one in pages.
 `excalidraw-outline` prints drawings as text, a few lines for what the JSON says in kilobytes: the
 frames with what is in them, the shapes with their labels, each arrow as `A1 S2 "Service" → S5
 "DB": "write"`, the lines, the free texts and the groups, the shapes named S1, S2… in the order their

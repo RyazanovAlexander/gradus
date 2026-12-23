@@ -3248,7 +3248,8 @@ differ"). It amends entry 27 for what the tools of a call share.
   - `write_file {path, content}` — the files of a task, one call each, only
     inside the open lesson's folder: with no lesson open it is refused, and
     an earlier lesson's folder is not written;
-  - `read_file {path}`, anywhere in the workspace;
+  - `read_file {path}`, anywhere in the workspace, and `page` for a long
+    file (entry 38);
   - `run {command, dir}` — `command` a list of arguments, not a line of a
     shell, matched against the list of `teacher.yaml`; `dir` the folder it
     runs in. Its result says an id of the run, random, given by gradus, the
@@ -4149,8 +4150,9 @@ when the context of a long course was built; awaits the owner's reading:**
   said once, before the line of the first older lesson. The calls whose
   raw evidence is left out keep their other fields, in the order of their
   names.
-- **`read_file`** in the three lessons keeps none of its text, since its
-  first line is the file's, not the result's; **a result that failed** is a
+- **`read_file`** in the three lessons keeps none of its text: its first
+  line, gradus's since entry 38 was amended, says the size and the page of a
+  file as it was; **a result that failed** is a
   refusal, short, and stays whole; **a change of the route** in an older
   lesson's line names the keys it marked as said too, else a change that
   only marks one would name none; **a lesson asked for, «Проверить» and
@@ -6207,8 +6209,9 @@ amends principle 2 of [DESIGN.md](DESIGN.md).
     with no action of the learner's; a file with edits not saved yet, in
     that second, keeps them, as VS Code keeps an editor's edits over a
     change on the disk;
-  - `write_file` replaces what the file holds when it writes, edits the
-    learner saved after the tutor read it among them;
+  - `write_file` replaces a file that is there while it holds what the tutor
+    last saw in it, and leaves one changed since as it is (amended on
+    2026-12-23, below; until then it replaced whatever the file held);
   - a block of code with no language is guessed — Go, the shell, or none
     —, as `web/src/highlight.ts` does, and one named `text` is drawn plain
     (since 2026-12-16 none is guessed: entry 24, the decision of that day);
@@ -6234,9 +6237,8 @@ amends principle 2 of [DESIGN.md](DESIGN.md).
 - **`write_file` stays whole**: a lesson's files are small, at most 64
   KiB; the tutor reads the file and writes it whole, and on the stand kept
   the learner's line it had not been asked about. Edits the learner saves
-  between the tutor's `read_file` and its `write_file` are lost: the
-  prompt says so as a fact, and run/DEBT.md keeps it, with a write that
-  refuses a file changed since it was read as the way back.
+  between the tutor's `read_file` and its `write_file` were lost until
+  2026-12-23, below.
 
 **Why.**
 
@@ -6268,6 +6270,54 @@ amends principle 2 of [DESIGN.md](DESIGN.md).
   kilobytes; it comes back if the tutor is seen losing the learner's code.
 - **`files.autoSave` set in the image**: code-server's default saves
   already, and a change of the image builds it again on every machine.
+
+**Amended on 2026-12-23**, by the agent and the orchestrator of the work, on
+the owner's behalf: the learner's edits stay, and a long file is read whole.
+
+- **`write_file` replaces a file that is there only while it is the version
+  the tutor last saw**: the one it wrote, read to its end with `read_file`, or
+  was given with the learner's «Проверить». Any other — changed since by the
+  learner or a run, or never seen — stays as it is, and the refusal says that
+  `read_file` gives it. An empty file, and one that holds what is written
+  already, lose nothing and are written. A file `read_file` does not read —
+  past 64 KiB, as a program's output grown so, or no text — the tutor cannot
+  replace, and the refusal says that it stays until the learner removes it.
+- **gradus compares the versions, not the model** (`workspace.Seen`): it takes
+  what earlier calls saw from the journal, from where the open lesson was
+  opened, whose calls and checks the context of a call gives whole, and keeps
+  what the call sees in the memory of its tools. A lesson's folder is new, so
+  nothing before it is needed. So a lesson opened as before costs no call of a
+  tool more: new files, a solution of the tutor's own over its blank and the
+  blank again, a write after a check of a file not touched since. A file that
+  changed costs two: its reading and the write again.
+- **`read_file` gives a long file in pages**, `page` from 1, each of whole
+  lines and within what the engines give the model whole (entry 45, "A result
+  is 34 KB at most"), measured on the text as JSON, since a file of JSON is
+  longer so by much more than a kit's files. A file is 64 KiB at most, as
+  before: one page as a rule, and two or three at the bound.
+- **The first line of the result is gradus's**: the path, the size, the hash
+  of the whole file, the page and how many there are, and how much is left.
+  The hash ties the pages of one version together, in one call or several, and
+  the journal, which holds the text of a result alone, to the file. A file is
+  seen once every page of one version is read; until then a write over it is
+  refused and says which pages are left; a page of a file changed since the
+  pages before it says so.
+- **The output of `run` stays 16 KiB**: twice as long as JSON it is within
+  the same bound. Only an output almost wholly of control characters is past
+  Codex's, which cuts its middle and keeps the head that names the run.
+- What is left: the few milliseconds between the comparison and the write;
+  the second in which the IDE has not saved an edit yet, as above; and a write
+  the model sends in one turn with the reading, before it has the result.
+
+Rejected in it:
+
+- **The hash as an argument of `write_file`**: required, it costs a reading of
+  a file the tutor wrote itself, or a hash copied by the model; optional, it is
+  left out just where it is needed.
+- **The text of the file in the refusal**, which would save a call: a result
+  that failed stays whole in the context of later lessons (entry 33).
+- **A larger bound than 64 KiB** now that there are pages: the snapshot of
+  «Проверить» and entry 41 rest on it.
 
 ## 39. While the tutor works, the screen shows it by motion, not by a line of words — Accepted
 
@@ -10118,7 +10168,7 @@ real model through Claude Code 2.1.354.
   Codex, by its source, cuts the middle out of one past 10,000 tokens, which it
   counts as 4 bytes each of the result as JSON, and a kit's files as JSON are up
   to an eighth longer. What does not fit is named, and read by its path; a longer
-  file by pages. The description of a tool has a cap too, 4,096 characters in
+  file by pages, as `read_file` gives one of a lesson's (entry 38). The description of a tool has a cap too, 4,096 characters in
   Claude Code.
   Rejected: **`MAX_MCP_OUTPUT_TOKENS`**, a variable of one engine's, where the
   bound is needed for both.

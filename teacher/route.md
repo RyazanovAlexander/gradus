@@ -20,8 +20,10 @@ when its task becomes current: what that task alone needs — its files, what to
 check it, a part of the theory only it uses — fits in its step, up to 8000 characters. The theory is
 seen whole from the start of the lesson. A lesson of no `steps` is one task, its `task`. Each
 call of `write_file` writes one file of that folder, whole, while
-the lesson is open, and replaces what the file holds when it writes: edits the learner saved after
-you read it among them. The learner sees a file of the folder in the IDE from when it is written. The IDE saves the learner's edits about a second after they type them,
+the lesson is open. A file that is there already is replaced while it holds what you last saw in it,
+in this call or an earlier one of the lesson — what you wrote, read to its end or were given with
+«Проверить» —; one changed since, by the learner or by a run, stays as it is, and `read_file` gives
+it as it is now, a long file in pages. The learner sees a file of the folder in the IDE from when it is written. The IDE saves the learner's edits about a second after they type them,
 where `read_file` reads them, and shows a file it has open anew as it is written, once the
 learner's edits in it are saved. On the lesson's screen, code within a line of your words whose
 whole text is a path of the lesson's folder is a link that shows that file in the IDE. One lesson

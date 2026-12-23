@@ -31,6 +31,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -137,6 +138,10 @@ func For(folder string, ex Execution, now kits.Snapshot, entries []journal.Entry
 	if err != nil {
 		return Set{}, err
 	}
+	seen, err := seenBefore(entries, lessons)
+	if err != nil {
+		return Set{}, err
+	}
 	id, _ := widgets.Kit()
 	named := now.Named(id)
 	files := workspace.New(workspace.Env{
@@ -144,6 +149,7 @@ func For(folder string, ex Execution, now kits.Snapshot, entries []journal.Entry
 		Lesson:    lessons.Dir,
 		Exec:      ex.exec(folder),
 		Commands:  named.Kit.Commands,
+		Seen:      seen,
 	})
 	set := Set{Route: graph, Lessons: lessons, Kit: named}
 	tools = append(tools, more.of(entries, set)...)
@@ -152,6 +158,53 @@ func For(folder string, ex Execution, now kits.Snapshot, entries []journal.Entry
 	}
 	set.Tools = append(append(tools, graph.Tool(), lessons.Tool(course.WorkspacePath(folder)), lessons.VerdictTool(files.Ran), pages.Tool(lessons), finish.Tool(graph)), files.Tools()...)
 	return set, nil
+}
+
+// seenBefore is what the tutor saw of the files of the open lesson before the call, by the journal
+// (DECISIONS.md, entry 38): those its earlier calls wrote and read, and those the learner's checks gave
+// it, whose text the context of a call holds whole while the lesson is the current one. With no lesson
+// open it is nothing: a lesson the call opens has a new folder. A call is taken where it stands, by its
+// result, which the provider may give in another order; one that failed shows nothing. Of a write
+// whose result never came the tutor knows its own words, and a file that holds others is another version.
+func seenBefore(entries []journal.Entry, lessons *lesson.Lessons) (*workspace.Seen, error) {
+	seen := workspace.NewSeen()
+	open, ok := lessons.Open()
+	if !ok {
+		return seen, nil
+	}
+	first := sort.Search(len(entries), func(i int) bool { return entries[i].Seq >= open.Seq })
+	results := map[int64]widget.Result{}
+	for _, entry := range entries[first:] {
+		if entry.Type != widget.TypeResult {
+			continue
+		}
+		var data widget.Result
+		if err := json.Unmarshal(entry.Data, &data); err != nil {
+			return nil, fmt.Errorf("the journal's entry %d: %w", entry.Seq, err)
+		}
+		results[data.Tool] = data
+	}
+	for _, entry := range entries[first:] {
+		switch entry.Type {
+		case widget.TypeTool:
+			var data widget.ToolCall
+			if err := json.Unmarshal(entry.Data, &data); err != nil {
+				return nil, fmt.Errorf("the journal's entry %d: %w", entry.Seq, err)
+			}
+			if result := results[entry.Seq]; !result.Failed {
+				seen.Called(data.Name, data.Input, result.Text)
+			}
+		case lesson.TypeChecked:
+			var data lesson.Checked
+			if err := json.Unmarshal(entry.Data, &data); err != nil {
+				return nil, fmt.Errorf("the journal's entry %d: %w", entry.Seq, err)
+			}
+			for _, file := range data.Files {
+				seen.Given(file.Path, file.Text)
+			}
+		}
+	}
+	return seen, nil
 }
 
 // The flags of gradus's MCP server: the course's folder, the seq of the call's start, and gradus's
