@@ -35,6 +35,7 @@ import { useAction, useHeldFocus } from './environment';
 import { useText } from './i18n';
 import { EnvironmentImageIcon, EnvironmentStartingIcon, EnvironmentWarningIcon, WaitsIcon } from './icons';
 import {
+    causeSaid,
     comesAlone,
     crashedOf,
     type DockerSaid,
@@ -348,10 +349,12 @@ function Area({
         }
         case 'crashed': {
             const { said, error } = crashedOf(shown, t.ide);
+            const cause = causeSaid(shown, t.ide);
             const title = codeServer ? t.ide.fallen : t.ide.fallenOther;
             // The container did not start, and did not when gradus checked the kit either: the kit is at fault.
-            // One that ran and fell later may have fallen by what the learner ran there.
-            const never = own && shown.ran !== true && shown.example?.state === 'no-start';
+            // One that ran and fell later may have fallen by what the learner ran there, and one whose cause
+            // gradus knows did not start for what the machine is.
+            const never = own && cause === null && shown.ran !== true && shown.example?.state === 'no-start';
             const example = never ? exampleFailureOf(kit, shown) : null;
             if (
                 example !== null &&
@@ -370,8 +373,15 @@ function Area({
             }
             return (
                 <Card icon={<EnvironmentWarningIcon />} title={title} fault>
-                    <p className="ide-text">{said}</p>
-                    {error !== null && <Output lines={[error]} label={null} />}
+                    <p className="ide-text">{cause === null ? said : `${said} ${cause.text}`}</p>
+                    {cause === null && error !== null && <Output lines={[error]} label={null} />}
+                    {cause !== null && (
+                        <>
+                            <Output lines={cause.lines} label={null} />
+                            <p className="ide-text">{cause.remedy}</p>
+                            <code className="ide-command">{cause.command}</code>
+                        </>
+                    )}
                     <p className="ide-text">{codeServer ? t.ide.fallenText : t.ide.fallenOtherText}</p>
                     {action(t.ide.restart, () => void startContainer())}
                     {failed}

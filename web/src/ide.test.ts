@@ -1,8 +1,10 @@
 // What the lesson's screen makes of the state of the course's IDE, in Node.
 import { describe, expect, it } from 'vitest';
 
+import type { IDEState } from './api';
 import { texts } from './i18n';
 import {
+    causeSaid,
     comesAlone,
     crashedOf,
     doneOf,
@@ -178,6 +180,31 @@ describe('crashedOf', () => {
             error: 'the container did not start',
         });
         expect(crashedOf({ state: 'crashed' }, ru)).toEqual({ said: 'Контейнер курса не запустился.', error: null });
+    });
+});
+
+describe('causeSaid', () => {
+    const lines = ['docker: opening seccomp profile (/tmp/x) failed'];
+    const crashed: IDEState = { state: 'crashed', error: 'the docker program could not read it', output: lines };
+
+    it('says of a Docker that does not see the temporary folder what is the matter and what to do, in both languages', () => {
+        const command = 'mkdir -p ~/gradus-tmp && TMPDIR=~/gradus-tmp gradus';
+        expect(causeSaid({ ...crashed, cause: 'profile' }, ru)).toEqual({
+            text: 'Docker не видит временную папку, через которую gradus передаёт ему настройки контейнера. Так бывает с Docker, установленным из snap.',
+            lines,
+            remedy: 'Остановите gradus и запустите его с временной папкой в домашнем каталоге, имя которой не начинается с точки. Или установите Docker из пакетов самого Docker.',
+            command,
+        });
+        expect(causeSaid({ ...crashed, cause: 'profile' }, en)).toEqual({
+            text: 'Docker does not see the temporary folder through which gradus gives it the container’s settings. It is so with Docker installed as a snap.',
+            lines,
+            remedy: 'Stop gradus and start it with a temporary folder in your home folder whose name does not begin with a dot. Or install Docker from Docker’s own packages.',
+            command,
+        });
+    });
+
+    it('says nothing of a container that fell by any other cause', () => {
+        expect(causeSaid(crashed, ru)).toBeNull();
     });
 });
 

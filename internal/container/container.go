@@ -55,6 +55,10 @@ const (
 	NoLimits = "no-limits"
 )
 
+// CauseProfile is the cause of a crash (image.State.Cause) of a container that did not start because
+// the docker program does not see the file gradus's profile of seccomp is in (DECISIONS.md, entry 44).
+const CauseProfile = "profile"
+
 // over says whether a container of the state is no more, or never was: a start starts it again.
 func over(state string) bool {
 	return state == Crashed || state == NoLimits
@@ -693,10 +697,10 @@ func (m *Manager) run(c *course, b *box, previous *box, tag, workspacePath strin
 	case nameTaken(err):
 		m.crashOutside(c, b, "the container a gradus before left of this course was not removed, and has its name; "+err.Error())
 		return
-	case errors.As(err, &failed) && strings.Contains(failed.Stderr, "seccomp profile"):
-		// The docker program reads the profile from gradus's file; one confined from the system's
-		// folder of temporary files, as Docker's snap on Ubuntu, does not see it.
-		m.crashOutside(c, b, "the docker program could not read gradus's profile of seccomp, which this kit's container starts with, from the system's folder of temporary files — a docker confined from it, as Docker's snap on Ubuntu is, does not see it: "+err.Error())
+	case errors.As(err, &failed) && strings.Contains(failed.Stderr, "opening seccomp profile"):
+		// These are the words of the docker program, which reads the profile from gradus's file, not of
+		// its daemon, which may refuse the profile itself.
+		m.unseen(c, b, failed)
 		return
 	case errors.As(err, &failed) && strings.Contains(failed.Stderr, "/dev/net/tun"):
 		m.crashOutside(c, b, "this kit's container makes TUN devices, and the machine of Docker has no /dev/net/tun: load the kernel's module tun there, `modprobe tun`; "+err.Error())
@@ -946,6 +950,23 @@ func (m *Manager) unlimited(c *course, b *box, lacking *limitsError) {
 	m.mu.Lock()
 	state := image.State{State: NoLimits, Image: b.state.Image, StartedAt: b.state.StartedAt, Error: lacking.Error(), Lacks: lacking.lacks}
 	m.mu.Unlock()
+	m.end(c, b, &state)
+}
+
+// unseen ends the container, never started, as one whose profile of seccomp the docker program did not see:
+// a crash that says nothing of the kit, with its cause, by which the screen says in the learner's language
+// what to do, and docker's own words apart from gradus's.
+func (m *Manager) unseen(c *course, b *box, failed *docker.Error) {
+	m.mu.Lock()
+	b.outside = true
+	state := image.State{State: Crashed, Image: b.state.Image, StartedAt: b.state.StartedAt, Cause: CauseProfile}
+	m.mu.Unlock()
+	state.Error = "the docker program could not read gradus's profile of seccomp, which this kit's container starts with, from the folder of temporary files — a docker confined from it, as Docker's snap on Ubuntu is, does not see it: stop gradus and start it with TMPDIR naming a folder in the home folder that is not hidden, or install Docker from Docker's own packages; " + failed.Error()
+	for line := range strings.Lines(failed.Stderr) {
+		if line = strings.TrimSpace(line); line != "" {
+			state.Output = append(state.Output, line)
+		}
+	}
 	m.end(c, b, &state)
 }
 

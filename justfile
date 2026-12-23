@@ -108,6 +108,53 @@ run *args: build
 proxy *args:
     go run ./tools/hostlog "$@"
 
+# The check by hand of the profile of seccomp gradus embeds (DECISIONS.md, entry 44), which says too
+# how it is raised: github.com/moby/profiles is asked for its latest commit and for the profile at it,
+# each a few times, should the network fail. Exits with 0 where the two are the same file, with 1 where
+# they differ, naming the rule of each call that is in one alone, and with 2 where it could not ask. It
+# is not a check of `just check`: a commit of others would fail it.
+# Compare the profile of seccomp gradus embeds with the latest one of Docker's.
+docker-profile:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export LC_ALL=C
+    ours=internal/container/seccomp/default.json
+    name="github.com/moby/profiles seccomp/default.json"
+    if ! command -v jq > /dev/null; then
+        echo "docker-profile: there is no jq here: run it in the dev container." >&2
+        exit 2
+    fi
+    folder="$(mktemp -d)"
+    trap 'rm -rf "$folder"' EXIT
+    ask() {
+        curl -fsSL --user-agent curl --connect-timeout 10 --max-time 60 --retry 8 --retry-delay 2 --retry-all-errors "$@" 2> "$folder/said" && return
+        cat "$folder/said" >&2
+        echo "docker-profile: could not ask GitHub for the latest profile: nothing was compared." >&2
+        exit 2
+    }
+    pinned="$(jq -er --arg name "$name" '.embedded[] | select(.name == $name) | .version' licenses.json)"
+    ask -H "Accept: application/vnd.github.sha" -o "$folder/commit" https://api.github.com/repos/moby/profiles/commits/HEAD
+    latest="$(cat "$folder/commit")"
+    ask -o "$folder/latest.json" "https://raw.githubusercontent.com/moby/profiles/$latest/seccomp/default.json"
+    echo "gradus's: moby/profiles at $pinned"
+    echo "latest:   moby/profiles at $latest"
+    if cmp -s "$ours" "$folder/latest.json"; then
+        echo "The profile is the same file: there is nothing to raise."
+        exit 0
+    fi
+    # A line for each call of each rule, with the rest of its rule, and one for each other field.
+    lines='(del(.syscalls) | to_entries[] | "\(.key) \(.value | tojson)"),
+        (.syscalls[] | . as $rule | .names[] | "\(.) \($rule | del(.names, .comment) | tojson)")'
+    jq -r "$lines" "$ours" | sort > "$folder/ours"
+    jq -r "$lines" "$folder/latest.json" | sort > "$folder/theirs"
+    comm -23 "$folder/ours" "$folder/theirs" | sed 's/^/only in gradus: /'
+    comm -13 "$folder/ours" "$folder/theirs" | sed 's/^/only in Docker: /'
+    if cmp -s "$folder/ours" "$folder/theirs"; then
+        echo "The rules of every call are the same: the files differ in their order, their comments or their form."
+    fi
+    echo "The profile differs from Docker's latest. DECISIONS.md, entry 44, \"How the profile is raised\", says how to raise it."
+    exit 1
+
 # The packages already in node_modules/ are taken as they are: `npm ci` runs only where there are
 # none, so a run of gradus neither needs the network nor reinstalls them. ci-build always installs.
 # Build the interface into web/dist/, installing the npm packages if there are none.

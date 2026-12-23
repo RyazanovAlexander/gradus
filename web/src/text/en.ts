@@ -610,6 +610,11 @@ export const en = {
         lastLines: 'The last lines of its output:',
         exited: (code: number) => `The course’s container ended unexpectedly, with exit code ${code}.`,
         notStarted: 'The course’s container did not start.',
+        // Docker's snap, and any docker kept from the folder of temporary files.
+        profileUnseen:
+            'Docker does not see the temporary folder through which gradus gives it the container’s settings. It is so with Docker installed as a snap.',
+        profileUnseenDo:
+            'Stop gradus and start it with a temporary folder in your home folder whose name does not begin with a dot. Or install Docker from Docker’s own packages.',
     },
     conversation: {
         killed: 'stopped at the time limit',

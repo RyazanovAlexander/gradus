@@ -262,6 +262,28 @@ describe('IDE, the cards of its states', () => {
         expect(card().getByText('Код урока цел: его файлы лежат в папке курса.')).not.toBeNull();
     });
 
+    it('says of a Docker that does not see the temporary folder what to do, beside its words', () => {
+        const error = 'the docker program could not read the profile';
+        const said = 'docker: opening seccomp profile (/tmp/gradus-seccomp-1.json) failed';
+        const unseen: IDEState = { state: 'crashed', interface: 'code-server', error, output: [said] };
+        const { give } = renderIDE({ ...unseen, cause: 'profile' });
+        const text = card().getByText(/^Контейнер курса не запустился\. Docker не видит временную папку/);
+        expect(text.textContent).toMatch(/установленным из snap\.$/);
+        expect(card().getByText(said)).not.toBeNull();
+        expect(card().queryByText(error)).toBeNull();
+        expect(card().getByText('mkdir -p ~/gradus-tmp && TMPDIR=~/gradus-tmp gradus').tagName).toBe('CODE');
+        expect(card().getByRole('button', { name: 'Перезапустить' })).not.toBeNull();
+        give(unseen);
+        expect(card().getByText(error)).not.toBeNull();
+        expect(card().queryByText(/временную папку/)).toBeNull();
+        expect(ide().querySelector('code.ide-command')).toBeNull();
+        cleanup();
+        inEnglish();
+        renderIDE({ state: 'crashed', cause: 'profile' });
+        expect(ide().textContent).toContain('It is so with Docker installed as a snap.');
+        noRussianWords();
+    });
+
     it('says the IDE starts while the container starts, and while the image is built', () => {
         const { give } = renderIDE({ state: 'starting', interface: 'code-server', address: `/ide/${id}/` });
         expect(heading().textContent).toBe('IDE запускается');
@@ -737,6 +759,13 @@ describe('IDE, a failure of a kit of the learner’s own', () => {
         renderIDE(broken, { telling: tutor() });
         expect(buttons()).toEqual(['Give it to the tutor', 'Build again', 'Put the earlier version back']);
         noRussianWords();
+    });
+
+    it('does not lay on the kit a start the machine kept back, though its example did not start either', () => {
+        const { exitCode: _, ...unread } = fallen;
+        renderIDE({ ...unread, cause: 'profile' }, { telling: tutor() });
+        expect(ide().textContent).toContain('Docker не видит временную папку');
+        expect(buttons()).toEqual(['Перезапустить']);
     });
 
     it('leaves a build of a kit of the binary its words and its one action', () => {

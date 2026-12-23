@@ -452,22 +452,32 @@ func TestAContainerWidensWhatItsKitNames(t *testing.T) {
 }
 
 // A docker that cannot read the profile, or a machine of Docker with no /dev/net/tun, fails docker
-// run: the crash says which, and what to do, beside Docker's own words.
+// run: the crash says which, and what to do, beside Docker's own words; and of the profile it has the
+// cause, by which the screen says it, as a daemon that refuses the profile it was sent has not.
 func TestAWideningDockerRefusesIsSaid(t *testing.T) {
-	for stderr, want := range map[string]string{
-		"docker: opening seccomp profile (/tmp/gradus-seccomp-1.json) failed: open /tmp/gradus-seccomp-1.json: no such file or directory":             "Docker's snap on Ubuntu",
-		`docker: Error response from daemon: error gathering device information while adding custom device "/dev/net/tun": no such file or directory`: "modprobe tun",
+	for _, test := range []struct{ stderr, want, cause string }{
+		{"docker: opening seccomp profile (/tmp/gradus-seccomp-1.json) failed: open /tmp/gradus-seccomp-1.json: no such file or directory\n\nRun 'docker run --help' for more information", "start it with TMPDIR", CauseProfile},
+		{"docker: opening seccomp profile (/home/learner/.tmp/gradus-seccomp-1.json) failed: open /home/learner/.tmp/gradus-seccomp-1.json: permission denied", "Docker's snap on Ubuntu", CauseProfile},
+		{"docker: Error response from daemon: Decoding seccomp profile failed: invalid character", "the container did not start", ""},
+		{`docker: Error response from daemon: error gathering device information while adding custom device "/dev/net/tun": no such file or directory`, "modprobe tun", ""},
 	} {
 		m := manager(t, time.Minute)
 		release := m.Hold(testCourse)
-		m.docker.write("run-fails", stderr)
+		m.docker.write("run-fails", test.stderr)
 		kit := testKit
 		kit.Container.Widen = []kits.Widening{kits.Namespaces, kits.TUN}
 		if _, err := m.Start(context.Background(), testCourse, kit, t.TempDir()); err != nil {
 			t.Fatal(err)
 		}
-		if state := m.until(t, Crashed); !strings.Contains(state.Error, want) || !strings.Contains(state.Error, stderr) {
-			t.Errorf("the crash says %q, want %q and Docker's words", state.Error, want)
+		state := m.until(t, Crashed)
+		if !strings.Contains(state.Error, test.want) || !strings.Contains(state.Error, test.stderr) {
+			t.Errorf("the crash says %q, want %q and Docker's words", state.Error, test.want)
+		}
+		if state.Cause != test.cause || strings.Contains(state.Error, "snap") != (test.cause == CauseProfile) {
+			t.Errorf("the crash of %q has the cause %q and says %q, want the cause %q", test.stderr, state.Cause, state.Error, test.cause)
+		}
+		if said := strings.Join(state.Output, "\n"); test.cause != "" && said != strings.ReplaceAll(test.stderr, "\n\n", "\n") {
+			t.Errorf("Docker's words are kept as %q, want those of %q", said, test.stderr)
 		}
 		release()
 	}

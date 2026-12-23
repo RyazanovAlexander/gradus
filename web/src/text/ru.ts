@@ -590,6 +590,11 @@ export const ru: Text = {
         lastLines: 'Последние строки её вывода:',
         exited: (code) => `Контейнер курса неожиданно завершился, код выхода ${code}.`,
         notStarted: 'Контейнер курса не запустился.',
+        // Docker's snap, and any docker kept from the folder of temporary files.
+        profileUnseen:
+            'Docker не видит временную папку, через которую gradus передаёт ему настройки контейнера. Так бывает с Docker, установленным из snap.',
+        profileUnseenDo:
+            'Остановите gradus и запустите его с временной папкой в домашнем каталоге, имя которой не начинается с точки. Или установите Docker из пакетов самого Docker.',
     },
     conversation: {
         killed: 'остановлен по пределу времени',

@@ -816,7 +816,8 @@ function isLesson(value: unknown): value is OpenLesson {
  * learner's own alone, `example` is there in the state of its environment, its image built and its example
  * run, and beside a container of a course that crashed, of which `ran` says that its web interface had
  * answered: it fell later; and `previous`, beside a build that failed, is the
- * version that can be put back and used at once.
+ * version that can be put back and used at once. `cause` is why a container did not start, where gradus knows
+ * it: `profile`, Docker does not see the file it is to read the container's profile of seccomp from (entry 44).
  */
 export type IDEState = {
     state: string;
@@ -827,6 +828,7 @@ export type IDEState = {
     output?: string[];
     exitCode?: number;
     error?: string;
+    cause?: 'profile';
     ran?: boolean;
     lacks?: Limit[];
     address?: string;
@@ -914,6 +916,7 @@ function isIDEState(value: unknown): value is IDEState {
         output,
         exitCode,
         error,
+        cause,
         ran,
         lacks,
         address,
@@ -935,6 +938,7 @@ function isIDEState(value: unknown): value is IDEState {
         (output === undefined || isStrings(output)) &&
         (exitCode === undefined || typeof exitCode === 'number') &&
         (error === undefined || typeof error === 'string') &&
+        (cause === undefined || cause === 'profile') &&
         (ran === undefined || typeof ran === 'boolean') &&
         (lacks === undefined || (Array.isArray(lacks) && lacks.every(isLimit))) &&
         (address === undefined || typeof address === 'string') &&

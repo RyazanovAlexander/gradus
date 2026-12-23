@@ -179,6 +179,27 @@ export function crashedOf(state: IDEState, say: Text['ide']): { said: string; er
 }
 
 /**
+ * What is said of a container that did not start where gradus knows the cause and what to do about it, in the
+ * words given: what is the matter, what docker said, in place of the error, which says all of it in English,
+ * what to do, and the command that starts gradus so. The one such cause is a Docker that does not see gradus's
+ * temporary files, as Docker's snap (DECISIONS.md, entry 44).
+ */
+export function causeSaid(
+    state: IDEState,
+    say: Text['ide'],
+): { text: string; lines: string[]; remedy: string; command: string } | null {
+    if (state.cause === undefined) {
+        return null;
+    }
+    return {
+        text: say.profileUnseen,
+        lines: tailOf(state.output),
+        remedy: say.profileUnseenDo,
+        command: 'mkdir -p ~/gradus-tmp && TMPDIR=~/gradus-tmp gradus',
+    };
+}
+
+/**
  * Whether the lesson has the IDE's area (DECISIONS.md, entry 41): a course of no kit has none; a
  * kit with a web interface has it always; a kit with none has it only while the learner has
  * something to do there — Docker to install or reach, the image to build, its build to follow or a

@@ -615,6 +615,7 @@ describe('startIDE, buildEnvironment and runExample', () => {
             { state: 'not-built', widen: ['PERFMON'] },
             { state: 'crashed', exitCode: '137' },
             { state: 'crashed', error: [] },
+            { state: 'crashed', cause: 'network' },
             { state: 'no-limits', lacks: 'memory' },
             { state: 'no-limits', lacks: ['cpu'] },
             { state: 'running', address: 1 },

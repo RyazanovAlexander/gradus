@@ -851,8 +851,10 @@ off; a done task moves to an archive under `docs/plan/`.
   machine.
 - Docker Desktop on macOS and Windows with Docker: not checked, Windows not
   decided, and both accepted as a risk (entry 35). Podman: not checked.
-  Ubuntu's Docker of a snap: not checked, and known not to reach the default
-  folder of courses, which is hidden (entry 30), without `-courses`.
+  Ubuntu's Docker of a snap: not checked; its `docker` program does not see
+  gradus's temporary files, and the card of the container says to start gradus
+  with `TMPDIR` in the home folder (entry 44); whether its daemon reaches the
+  default folder of courses, which is hidden, is not known (entry 30).
 - iPad. The main scenario is a desktop or laptop.
 - Calling the LLM on every save or on small actions.
 

@@ -2948,15 +2948,19 @@ that programs make for the user, not `~/gradus/courses`.
 - **The dev container** keeps `~/.local/share/gradus` in a named volume,
   `gradus-data`, as it keeps the sign-ins: a folder of the container's own
   layer is lost with every rebuild of it.
-- **Known: Docker of a snap.** Ubuntu's Docker installed as a snap reaches
-  only the files of the home folder that are not hidden, and
-  `~/.local/share` is: the bind mount of a course's `workspace/` into its
-  container fails there, and the course's IDE shows its container fallen.
-  The learner runs gradus with `-courses` naming a folder in sight, or
-  installs Docker from Docker's own packages. `~/gradus/courses` worked
-  with it; the conventional folder was taken all the same, since a snap
-  confines the daemon more than any other install of Docker does, and
-  DESIGN names it among the setups not checked.
+- **Not checked: Docker of a snap.** The `docker` program of Ubuntu's snap
+  reaches only the files of the home folder that are not hidden, and
+  `~/.local/share` is. Whether the bind mount of a course's `workspace/`
+  fails there is not known: the daemon makes the mount, not the program, and
+  by the snap's own manifest and snapd's rules, read on 2026-12-23, the
+  daemon may read any file (its interface `docker-support` with
+  `privileged-containers`). This entry said before that the mount fails,
+  which nobody had measured. If it does, the course's IDE shows its container
+  fallen, with Docker's words, and the learner runs gradus with `-courses`
+  naming a folder in sight, or installs Docker from Docker's own packages.
+  The conventional folder was taken all the same, and DESIGN names the snap
+  among the setups not checked. What the program does not see, gradus's
+  profile of seccomp, is in entry 44.
 
 **Why.** The reason of the folder in sight is gone: by entry 35 the learner
 writes code only in code-server in the course's container, and their own
@@ -8932,7 +8936,10 @@ in the task of the hardware's counters: `perf`, a name more, by which a
 process counts the events of the hardware of the container's own
 processes (below, "Decided in the task of the hardware's counters").
 Amended on 2026-12-23: a container starts only on a Docker that holds its
-limits (below, "Decided in the task of the limits that hold").
+limits (below, "Decided in the task of the limits that hold"). Amended on
+2026-12-23 too: how Docker's profile is compared and raised, and what is said
+where the `docker` program does not see it (below, "Decided in the task of the
+profile's version").
 
 **Measured on 2026-12-21**, in the dev container: Docker 29.10.1 in
 Docker, cgroup v2, Docker's default seccomp, no AppArmor; the machine's
@@ -9206,8 +9213,9 @@ owner left it:
   files, the learner's alone, and removes it once `docker run` has
   returned; a file it could not write is a crash of the start, as any fault
   before `docker run`. A `docker` confined from that folder — Docker's snap
-  on Ubuntu, whose `/tmp` is its own — does not see it, not tried: the crash
-  says so, as it says a machine of Docker with no `/dev/net/tun` for `tun`.
+  on Ubuntu, whose `/tmp` is its own — does not see it: the crash says so and
+  what to do (below, "Decided in the task of the profile's version"), as it
+  says a machine of Docker with no `/dev/net/tun` for `tun`.
   Rejected: a file kept in gradus's folder of courses
   or in the system's folder of the data of programs — a file on the disk
   for a moment's use, which a newer gradus would have to find and replace,
@@ -9535,6 +9543,69 @@ agent, to whom the owner had left the choices of the task:
   - **A container started with no limit, and a warning**: the learner
     would take a fork bomb of the lesson for the price of a strip.
   - **A refusal with no limit of swap**: the memory is held.
+
+**Decided in the task of the profile's version**, on 2026-12-23, by the
+agent, to whom the owner had left the choices of the task:
+
+- **Whether Docker's profile has changed is asked by hand**, by `just
+  docker-profile`: it takes the profile at the latest commit of
+  `github.com/moby/profiles` and names each call whose rule is in one of the
+  two files alone. It is run when the dev container's Docker is raised, or a
+  kit meets a refusal. On 2026-12-23 the commit pinned was the latest.
+- **How the profile is raised.** The file at the new commit is put in
+  `internal/container/seccomp/default.json` as it is; its commit, date, size
+  and sum in the comment of `seccomp.go`, in the constants of
+  `seccomp_test.go` and in this entry; the commit in `licenses.json`, with
+  the text of the license there if it changed, and `just notice`. What the
+  recipe named is read against gradus's own rules, those of `clone`,
+  `setns`, `unshare`, `personality` and `perf_event_open`, and `just check`
+  starts a container with the profile.
+- **Accepted: the profile does not follow the learner's Docker.** A
+  container of `namespaces`, `aslr` or `perf` has the profile of the commit
+  pinned, whatever Docker's own is there: a call a newer Docker allows is
+  refused in it, and one a newer Docker refuses is allowed until the commit is
+  raised. The other way round today: Docker 29.10.1 embeds
+  `seccomp/v0.3.0`, older than the commit pinned, which allows `socketpair`
+  of any family, where gradus's allows AF_UNIX and AF_TIPC, the only two that
+  have it, and `riscv_hwprobe` on every machine, not on riscv64 alone. What
+  brings the question back: a kit of these names that meets a refusal the
+  learner's Docker would not make, or a call Docker closes for a fault of the
+  kernel; the commit is raised then.
+- **A `docker` that does not see the profile**: the state of the container
+  that did not start has a `cause`, `profile`, by which the card in the IDE's
+  place says in the learner's language what is the matter, that it is so with
+  Docker's snap, and what to do: to start gradus with `TMPDIR` naming a
+  folder of the home folder that is not hidden, by a command it gives, or to
+  install Docker from Docker's own packages. Docker's words stay on the card, and
+  the crash says all of it to the model in English. The cause is read from the
+  words of the `docker` program, "opening seccomp profile"; a daemon that
+  refuses the profile it was sent is another fault, and is not laid on a snap.
+- **Read, on 2026-12-23**: the `docker` program 29.10.1 reads the file itself,
+  before it asks the daemon; snapd gives a snap a `/tmp` of its own, and its
+  interface `home` lets the owner's files of the home folder be read, but
+  those under a hidden folder at its top and under `~/snap`; the snap of
+  Docker takes that interface.
+- **Measured** with a `docker` 29.10.1 run in a namespace of mounts whose
+  `/tmp` is empty, as a snap's is: with the profile in the `/tmp` outside it
+  exits with 125, "no such file or directory"; with the profile in a folder of
+  the home folder in sight the container starts with a filter, `Seccomp` 2.
+- **Accepted: not tried on Docker's snap itself.** A snap needs snapd, and
+  snapd systemd, which the dev container must not run. That `TMPDIR` is enough
+  there rests on what was read and on that model, which has no AppArmor. A home
+  folder outside `/home` is one a snap does not reach by default, and there
+  the words do not help. What brings the question back: a learner on Docker's
+  snap whose container does not start with that `TMPDIR`.
+- `TMPDIR` moves the folder of an engine's call too (entry 27) into the home
+  folder. By the flags of that entry Claude Code is given no settings of a
+  project, and Codex none of its instructions, from the folders above it.
+- **Rejected**:
+  - **The recipe among the checks of `just check` and CI**: it needs the
+    network, and a commit of Docker's would fail a change of gradus's.
+  - **gradus finding out the snap and choosing the folder itself**: a file of
+    gradus's in sight in the learner's home folder, for a setup nobody has
+    tried.
+  - **Words of gradus's for a bind mount Docker refuses**: not known to happen
+    on the snap (entry 30); Docker's own say it.
 
 ## 45. The learner's own kits: outside the binary, built and run only once the learner confirms their very files — Accepted
 

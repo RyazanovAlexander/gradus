@@ -729,6 +729,11 @@ lines, and the one action. Their words:
   mark in red; «Контейнер курса неожиданно завершился, код выхода 137.»;
   «Код урока цел: сохранённые файлы лежат в папке курса. Правки, не
   сохранённые в открытых вкладках, могли пропасть.»; «Перезапустить».
+  Not drawn: a container that did not start because Docker does not see
+  gradus's temporary folder, as Docker's snap. The same card says so after
+  «Контейнер курса не запустился.», and between Docker's words and those on
+  the code what to do and the command that starts gradus with a temporary
+  folder in the home folder (DECISIONS.md, entry 44).
 
 The buttons lead along the chain, as the boards of the finish lead to each
 other: «Проверить снова» of either board of Docker to the image not built;

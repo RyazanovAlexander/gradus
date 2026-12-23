@@ -55,6 +55,9 @@ type State struct {
 	ExitCode *int `json:"exitCode,omitempty"`
 	// Error says what failed: the error of the build, what docker said, or why there is no build.
 	Error string `json:"error,omitempty"`
+	// Cause names why a container of a course did not start, where gradus knows it and the screen says it
+	// in the learner's language: container.CauseProfile, with what docker said in Output. Of any other Error alone says it.
+	Cause string `json:"cause,omitempty"`
 	// Ran says of a container of a course that ended by itself that its web interface had answered: it
 	// started, and fell later. Of a kit with no web interface nobody knows, and nothing is said.
 	Ran bool `json:"ran,omitempty"`
