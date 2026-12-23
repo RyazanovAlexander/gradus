@@ -14,6 +14,12 @@ func TestARequestHasAPromptATurnAndATime(t *testing.T) {
 	if err := whole.Check(); err != nil {
 		t.Errorf("a whole request: %v", err)
 	}
+	// A call may keep every turn it has: gradus says nothing after them before the goal is confirmed.
+	kept := whole
+	kept.Kept = 1
+	if err := kept.Check(); err != nil {
+		t.Errorf("a request that keeps its turns: %v", err)
+	}
 	for name, broken := range map[string]func(*Request){
 		"no system prompt": func(r *Request) { r.System = "" },
 		"no turn":          func(r *Request) { r.Turns = nil },
@@ -21,6 +27,11 @@ func TestARequestHasAPromptATurnAndATime(t *testing.T) {
 		// The last turn is never settled: it is what the call answers.
 		"all settled":     func(r *Request) { r.Settled = 1 },
 		"settled below 0": func(r *Request) { r.Settled = -1 },
+		"kept below 0":    func(r *Request) { r.Kept = -1 },
+		"kept past all":   func(r *Request) { r.Kept = 2 },
+		"kept less than settled": func(r *Request) {
+			r.Turns, r.Settled, r.Kept = []Turn{r.Turns[0], r.Turns[0], r.Turns[0]}, 2, 1
+		},
 	} {
 		r := whole
 		broken(&r)

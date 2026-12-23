@@ -337,7 +337,8 @@ func (h *history) given(seq int64) bool {
 //
 // The turns before the current lesson's first entry are settled: they stay the same, byte for byte,
 // in every call until another lesson opens, and a provider puts them where its cache holds them;
-// before the first lesson none are (entry 33).
+// before the first lesson none are (entry 33). The turns the journal tells are kept: the next call
+// gives them again before its new ones, and gradus's turns on the course as it stands come after them.
 //
 // Every format gives the result of a call of a tool before anything else the model says or is
 // told, so each call is followed at once by its result, wherever the journal has it, or by one
@@ -364,6 +365,8 @@ func request(folder string, ex toolset.Execution, all kits.Snapshot, entries []j
 	if req.Turns, req.Settled, err = h.conversation(); err != nil {
 		return provider.Request{}, err
 	}
+	// The turns after these are said anew in each call: the route, and the drafts of a kit.
+	req.Kept = len(req.Turns)
 	// The route, the open lesson and the finish are said as the journal leaves them, before the call's
 	// tools change them.
 	if set.Route != nil {

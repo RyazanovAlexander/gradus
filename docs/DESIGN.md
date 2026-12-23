@@ -431,7 +431,8 @@ The agent loop is the only place where the model runs.
   gets the first two in its system prompt's file, the only part its cache
   keeps between calls, and the rest on stdin; Anthropic's own API is sent
   marks of the cache on the system prompt, the end of the turns before the
-  lesson and the last message.
+  lesson, the end of the lesson's turns, before the route and the date, and
+  the last message.
 - **Execution and files**: `run`, `read_file`, `write_file`, given once the
   goal is confirmed (entry 32). `run` takes a list of arguments, not a line
   of a shell, and accepts only

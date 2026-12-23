@@ -4493,15 +4493,38 @@ the owner's calls, with tools, showed none.
   output, a file read — cannot pass for the teacher's words or for another
   turn there either.
 - **Anthropic's messages**, to Anthropic's own API — the base URL by
-  default —, carry three marks of the cache, `cache_control` ephemeral, of
-  the four the format allows: on the system prompt, sent as one block; on the last message made of the settled turns alone — when
+  default —, carry the four marks of the cache the format allows,
+  `cache_control` ephemeral: on the system prompt, sent as one block; on the last message made of the settled turns alone — when
   the turn after them is of the same role and joins that message, on the
-  message before —; and on the last message of each request of the call's
+  message before —; since 2026-12-23, on the end of the conversation, below;
+  and on the last message of each request of the call's
   loop, so that its next request reads all before it. The messages a call
   keeps carry none; each request marks its own. A local runtime of the
   format, at another base URL, is sent the system prompt as a text and no
   mark, as before: it keeps no cache of the kind and may refuse a field it
   does not know. Measured on Anthropic's API, below.
+- **The end of the conversation** is marked on Anthropic's own API since
+  2026-12-23, so that the next call of a lesson's chat reads the lesson's
+  turns, which this call wrote. The request says how many of its turns the
+  next call gives again, `Kept`: those the journal tells; after them come
+  gradus's own on the course as it stands, the route and the drafts of a
+  kit, and today's date. They are a block of their own in the last message,
+  not one text with the learner's last words, since the cache compares
+  blocks whole. The mark stands on one block in every request of a call's
+  loop. Before the first lesson, when no turn is settled, three marks are
+  sent, and the opening is read so too. Every other provider is sent what it
+  was.
+- **When the lesson's turns are written again**: after five minutes with no
+  call, the time of the cache; after a call that ended with no word of the
+  tutor's, since the learner's next message joins the last one in one text; once a
+  failure of a kit given whole is no longer the last; and after a call of
+  many tools. The API looks for an earlier entry among 20 blocks, the marked
+  one the first. It counts calls of tools in a row as one, and their results
+  so, but gradus gives each result right after its call, so a tool takes two:
+  eight tools in a call fit, or five with a text before each. In the seven
+  courses of the dev container the entry lay 11 blocks back at the most, in
+  165 calls. The settled turns are read all the same, by their own mark, and
+  the call after reads the lesson again. Accepted.
 - **Today's date** leaves the head: an engine's stdin ends with it; an
   API's system prompt no longer has it, and a text of gradus's at the end of
   the last message says it. The OpenAI-compatible format sends no mark: a
@@ -4534,9 +4557,26 @@ messages in its chat two seconds apart, each a call of one request. By
 The first read the tools and the system prompt and wrote the rest; the second
 read the 9,801 tokens of the turns before the lesson too. What it wrote is the
 lesson's own turns, written again in each call, as on Claude Code: the mark on
-the last message stands after the date, before which the next call puts new
-turns, so no later call finds what it wrote. A fourth mark, before the date,
-is put off (`run/DEBT.md`).
+the last message stood after the date, before which the next call puts new
+turns, so no later call finds what it wrote.
+
+**Measured with the mark on the end of the conversation**, the same day, on
+the same API and model: a new course on the Go kit, one lesson opened, then
+four short messages in its chat, each sent as the answer before it ended:
+
+| Message | Requests | Read | Written | Neither |
+|---|---|---|---|---|
+| the first | 1 | 13,282 | 8,891 | 4 |
+| the second | 1 | 21,604 | 807 | 4 |
+| the third, answered after two calls of `run` | 2 | 44,379 | 1,293 | 6 |
+| the fourth | 1 | 21,968 | 1,243 | 4 |
+
+The second read the 8,322 tokens the first had written of the lesson, and
+wrote its own new turns and the route with the date; the fourth read the
+lesson past the third's calls of tools. By Anthropic's
+[prices](https://platform.claude.com/docs/en/about-claude/pricing) of that
+day, on this model a token written for five minutes costs 1.25 of one of
+input, 5 dollars a million against 4, and one read 0.05, 0.20 dollars.
 
 **Rejected.**
 
@@ -4545,6 +4585,9 @@ is put off (`run/DEBT.md`).
 - **The conversation as several messages or blocks of `stream-json`**: the
   probe above; each message is a turn of the model, and a block is not
   marked.
+- **The end of the conversation found by the text of gradus's turns** in the
+  adapter: the request knows it, and a text changed would lose the mark with
+  no error.
 - **The engine's saved session**, `--resume`: the context of every call is
   put together from the journal (entries 27 and 29).
 
