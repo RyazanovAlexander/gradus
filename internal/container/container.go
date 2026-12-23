@@ -288,11 +288,38 @@ func (m *Manager) clean() {
 	}
 	asked, cancel := context.WithTimeout(m.ctx, docker.Timeout)
 	defer cancel()
-	out, err := m.cli.Run(asked, "ps", "--all",
-		"--filter", "label="+Label, "--filter", "label="+UIDLabel+"="+strconv.Itoa(m.uid),
-		"--format", `{{.ID}} {{.Label "`+PIDLabel+`"}}`)
-	if err != nil {
+	left := m.abandoned(asked)
+	if len(left) == 0 {
 		return
+	}
+	removing, cancel := context.WithTimeout(m.ctx, docker.Timeout)
+	defer cancel()
+	_, _ = m.cli.Run(removing, append([]string{"rm", "--force", "--volumes"}, left...)...)
+}
+
+// unname removes the containers that bear the name of the course's with the id and whose gradus is no
+// longer alive, one killed while this one runs, and says whether there were any: clean looks for them once,
+// at the start.
+func (m *Manager) unname(ctx context.Context, id string) bool {
+	asked, cancel := context.WithTimeout(ctx, docker.Timeout)
+	defer cancel()
+	left := m.abandoned(asked, "--filter", "label="+CourseLabel+"="+id)
+	if len(left) == 0 {
+		return false
+	}
+	// One that could not be removed has the name still, and the start says so.
+	_ = m.docker(ctx, docker.Timeout, append([]string{"rm", "--force", "--volumes"}, left...)...)
+	return true
+}
+
+// abandoned are the ids of the containers of the label and the uid, of the filters too, whose gradus is no
+// longer alive (clean); none if Docker does not say.
+func (m *Manager) abandoned(ctx context.Context, filters ...string) []string {
+	out, err := m.cli.Run(ctx, slices.Concat([]string{"ps", "--all",
+		"--filter", "label=" + Label, "--filter", "label=" + UIDLabel + "=" + strconv.Itoa(m.uid)}, filters,
+		[]string{"--format", `{{.ID}} {{.Label "` + PIDLabel + `"}}`})...)
+	if err != nil {
+		return nil
 	}
 	var left []string
 	for line := range strings.SplitSeq(strings.TrimSpace(string(out)), "\n") {
@@ -305,12 +332,7 @@ func (m *Manager) clean() {
 		}
 		left = append(left, id)
 	}
-	if len(left) == 0 {
-		return
-	}
-	removing, cancel := context.WithTimeout(m.ctx, docker.Timeout)
-	defer cancel()
-	_, _ = m.cli.Run(removing, append([]string{"rm", "--force", "--volumes"}, left...)...)
+	return left
 }
 
 // course is what the manager keeps of the course with the id, made if it has none; mu is held.
@@ -592,6 +614,9 @@ func (m *Manager) run(c *course, b *box, previous *box, tag, workspacePath strin
 	}
 	if err == nil {
 		err = m.create(b, c.id, tag, workspacePath, memory)
+		if nameTaken(err) && m.unname(b.ctx, c.id) {
+			err = m.create(b, c.id, tag, workspacePath, memory)
+		}
 	}
 	m.mu.Lock()
 	b.created = true
@@ -604,7 +629,7 @@ func (m *Manager) run(c *course, b *box, previous *box, tag, workspacePath strin
 	case stopping:
 		m.end(c, b, nil)
 		return
-	case errors.As(err, &failed) && strings.Contains(failed.Stderr, "is already in use"):
+	case nameTaken(err):
 		m.crashOutside(c, b, "the container of this course runs already, started by another gradus of this user: stop that one, or open the course there; "+err.Error())
 		return
 	case errors.As(err, &failed) && strings.Contains(failed.Stderr, "seccomp profile"):
@@ -625,6 +650,12 @@ func (m *Manager) run(c *course, b *box, previous *box, tag, workspacePath strin
 	m.running.Add(1)
 	go m.wait(c, b)
 	m.ready(c, b)
+}
+
+// nameTaken says whether `docker run` failed since a container of the course's name is there.
+func nameTaken(err error) bool {
+	failed := new(docker.Error)
+	return errors.As(err, &failed) && strings.Contains(failed.Stderr, "is already in use")
 }
 
 // create runs `docker run` of the course's container, its arguments runArgs; for a kit that widens

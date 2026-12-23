@@ -1053,6 +1053,70 @@ func TestAContainerOfTheCourseFromAnotherGradusIsSaid(t *testing.T) {
 	}
 }
 
+// Another gradus of the same folder of courses was killed while this one runs: its container has the name,
+// which the clean of this one's start could not find.
+func TestTheContainerOfAGradusKilledMeanwhileGivesItsName(t *testing.T) {
+	running := exec.Command("sleep", "30")
+	if err := running.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = running.Process.Kill()
+		_ = running.Wait()
+	})
+	killed := exec.Command("true")
+	if err := killed.Run(); err != nil {
+		t.Fatal(err)
+	}
+	conflict := "docker: Error response from daemon: Conflict. The container name \"/" + Name(1000, testCourse) + "\" is already in use by container \"0123\"."
+	for _, tc := range []struct {
+		name string
+		pid  int
+		// freed says whether the removal of the container leaves its name.
+		freed bool
+		want  string
+		runs  int
+	}{
+		{"killed", killed.Process.Pid, true, Running, 2},
+		{"killed, its container staying", killed.Process.Pid, false, Crashed, 2},
+		{"alive", running.Process.Pid, true, Crashed, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			m := manager(t, time.Minute)
+			defer m.Hold(testCourse)()
+			<-m.cleaned
+			if tc.freed {
+				m.docker.script(strings.Replace(fmt.Sprintf(fakeScript, m.docker.dir), "rm) ", "rm) case \"$*\" in *0123) rm -f \"$dir/run-fails\" ;; esac; ", 1))
+			}
+			m.docker.write("ps", fmt.Sprintf("0123 %d\n", tc.pid))
+			m.docker.write("run-fails", conflict)
+			if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
+				t.Fatal(err)
+			}
+			state := m.until(t, tc.want)
+			if tc.want == Crashed && !strings.HasPrefix(state.Error, "the container of this course runs already, started by another gradus") {
+				t.Errorf("the crash is %+v", state)
+			}
+			runs := 0
+			for _, call := range m.docker.lines("calls") {
+				if strings.HasPrefix(call, "run ") {
+					runs++
+				}
+			}
+			if runs != tc.runs {
+				t.Errorf("docker run ran %d times, want %d", runs, tc.runs)
+			}
+			if removed := slices.Contains(m.docker.lines("removed"), "0123"); removed != (tc.pid == killed.Process.Pid) {
+				t.Errorf("the container of the other gradus was removed: %t", removed)
+			}
+			asked := "ps --all --filter label=io.gradus.container=course --filter label=io.gradus.uid=1000 --filter label=io.gradus.course=" + testCourse + " "
+			if !slices.ContainsFunc(m.docker.lines("calls"), func(call string) bool { return strings.HasPrefix(call, asked) }) {
+				t.Errorf("the calls are %q", m.docker.lines("calls"))
+			}
+		})
+	}
+}
+
 func TestAStopDuringARunThatIgnoresItsInterruptEndsInTime(t *testing.T) {
 	m := manager(t, time.Minute)
 	defer m.Hold(testCourse)()
