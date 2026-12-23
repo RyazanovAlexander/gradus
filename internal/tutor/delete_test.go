@@ -318,10 +318,16 @@ func writing() *fake.Provider {
 	}}
 }
 
-// isDelta says whether the event is the last piece writing gives.
-func isDelta(event Event) bool {
-	delta, ok := event.(Delta)
-	return ok && delta.Text == "это"
+// isSaid says whether the event tells the last of the words writing gives: as a piece of the message, or
+// as the whole of it so far, to a watcher who comes once the call has said them.
+func isSaid(event Event) bool {
+	switch event := event.(type) {
+	case Delta:
+		return event.Text == "это"
+	case Partial:
+		return event.Text == "Горутина — это"
+	}
+	return false
 }
 
 // A deletion that interrupted the tutor and could not remove the container gives the course back with the
@@ -336,7 +342,7 @@ func TestACallInterruptedByADeletionThatFailedIsWrittenToItsEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	until(t, w, isDelta)
+	until(t, w, isSaid)
 
 	container := removed{err: errors.New("docker did not answer")}
 	if err := tu.Delete(created.ID, container.remove); !errors.Is(err, container.err) {
@@ -363,7 +369,7 @@ func TestACallInterruptedByADeletionThatFailedIsWrittenToItsEnd(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	until(t, w, isDelta)
+	until(t, w, isSaid)
 	turns := tu.provider.(*fake.Provider).Requests()[1].Turns
 	if len(turns) < 2 || !strings.Contains(turns[len(turns)-2].Text, "Горутина — это") {
 		t.Errorf("the call after it is given %+v", turns)
@@ -419,7 +425,7 @@ func TestADeletionThatFailedDoesNotGiveBackACourseAnotherIsDeleting(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	until(t, w, isDelta)
+	until(t, w, isSaid)
 	before := entries(t, tu, created.ID)
 
 	failure := errors.New("docker did not answer")
@@ -454,7 +460,7 @@ func TestTheLastOfTwoDeletionsThatFailedGivesTheCourseBack(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	until(t, w, isDelta)
+	until(t, w, isSaid)
 	failure := errors.New("docker did not answer")
 	if err := tu.Delete(created.ID, func() error {
 		return tu.Delete(created.ID, func() error { return failure })
@@ -481,7 +487,7 @@ func TestTheEndOfAnInterruptedCallThatIsNotWrittenIsSaid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	until(t, w, isDelta)
+	until(t, w, isSaid)
 	failure := errors.New("docker did not answer")
 	if err := tu.Delete(created.ID, func() error {
 		if err := os.Remove(course.JournalPath(tu.Store().Folder(created.ID))); err != nil {

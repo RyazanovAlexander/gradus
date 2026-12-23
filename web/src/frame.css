@@ -118,6 +118,14 @@ body {
     background: var(--hover);
 }
 
+/*
+ * The icon of gradus turns into the icon of the panel under the pointer. A press on an icon that then
+ * leaves the page makes no click, so the pointer presses the button, never its icon.
+ */
+.rail-button > svg {
+    pointer-events: none;
+}
+
 .tooltip {
     position: absolute;
     left: 56px;
