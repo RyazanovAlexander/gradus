@@ -503,15 +503,18 @@ describe('advice', () => {
         );
     });
 
-    it('asks for nothing shorter of a call cut short once it had written a draft of a kit', () => {
-        for (const [say, shorter, goOn] of [
-            [ru, 'короче', '«Продолжай»'],
-            [en, 'shorter', '“Go on”'],
+    it('says of a call cut short that what it did is saved, the draft of a kit by its name, and how to go on', () => {
+        for (const [say, shorter, saved, goOn] of [
+            [ru, 'короче', 'сохранилось', '«Продолжай»'],
+            [en, 'shorter', 'is saved', '“Go on”'],
         ] as const) {
             for (const outcome of ['turns', 'timeout']) {
-                expect(advice(outcome, false, say)).toContain(shorter);
-                expect(advice(outcome, true, say)).not.toContain(shorter);
-                expect(advice(outcome, true, say)).toContain(goOn);
+                for (const drafted of [false, true]) {
+                    expect(advice(outcome, drafted, say)).not.toContain(shorter);
+                    expect(advice(outcome, drafted, say)).toContain(goOn);
+                }
+                expect(advice(outcome, false, say)).toContain(saved);
+                expect(advice(outcome, true, say)).not.toBe(advice(outcome, false, say));
             }
             expect(advice('turns', true, say)).not.toBe(advice('timeout', true, say));
             // Another end is said as it is without a draft.

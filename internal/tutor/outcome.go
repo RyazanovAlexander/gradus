@@ -81,8 +81,8 @@ func outcomeOf(ctx context.Context, err error) Outcome {
 }
 
 // advice is what the learner can do about the outcome, as gradus says it on its log; drafted says that the
-// call wrote a draft of a kit, from which the next one goes on, so that a call cut short is not for the
-// length of what the learner wrote. The interface says it to the learner in their own words.
+// call wrote a draft of a kit. A call cut short is not for the length of what the learner wrote: what it did
+// is in the course, and the next one goes on from it. The interface says it to the learner in their own words.
 func (o Outcome) advice(drafted bool) string {
 	switch o {
 	case OutcomeNotFound:
@@ -97,7 +97,7 @@ func (o Outcome) advice(drafted bool) string {
 		if drafted {
 			return "the draft of the kit stays: write to the tutor to go on, and it goes on from the draft"
 		}
-		return "write to the tutor again, more briefly"
+		return "what the call did is in the course: write to the tutor to go on, and it goes on from there"
 	case OutcomeUnauthorized:
 		return "give gradus the provider's key in " + api.KeyEnv + ", or check the one given, and start gradus again"
 	case OutcomeRateLimited:

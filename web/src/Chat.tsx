@@ -157,8 +157,11 @@ export type LessonAct = (id: string, lesson: number, step?: number) => Promise<E
 const blank = (text: string, amends: string[]) =>
     text.trim() === '' || amends.some((amend) => text.trim() === amend.trim());
 
-/** Whether the learner has written in a field of the page what is not sent yet. */
-const holdsText = () => [...document.querySelectorAll('textarea')].some((field) => field.value.trim() !== '');
+/** Whether the learner has written in a field of the page what is not sent yet: a card sent keeps its answer in its own. */
+const holdsText = () =>
+    [...document.querySelectorAll('textarea')].some(
+        (field) => field.value.trim() !== '' && !field.closest('.chat-card')?.querySelector('.chat-card-sent'),
+    );
 
 /**
  * The course with the id, and what happens in it: read, then watched by its stream once it is

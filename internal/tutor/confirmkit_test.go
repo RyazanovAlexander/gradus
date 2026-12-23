@@ -433,7 +433,7 @@ func TestTheAdviceOfACallThatWroteADraft(t *testing.T) {
 	for _, c := range []struct {
 		use  provider.ToolUse
 		want string
-	}{{write, "the draft of the kit stays"}, {refused, "more briefly"}} {
+	}{{write, "the draft of the kit stays"}, {refused, "what the call did is in the course"}} {
 		tu, _, l := newTutor(t, &fake.Provider{RunTools: true, Events: []provider.Event{c.use}, Err: provider.ErrTimeout})
 		created, err := tu.Create("Haskell")
 		if err != nil {

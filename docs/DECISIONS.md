@@ -1272,7 +1272,10 @@ own), which makes MathML, drawn by the browser itself:
   its marks, no Latin letter, digit or underscore stands before the first or
   after the last — but for an ending, `$n$th` —, and it is not an amount
   with a word somewhere after it: `$5 and $10`, `$5/month or 10$`,
-  `$HOME/bin:$PATH` and `$1,$2` stay text. An empty line ends the search for
+  `$HOME/bin:$PATH` and `$1,$2` stay text. So does a sentence between two `$$`,
+  the shell's number of its process or a dollar of make: words in it, no sign of
+  LaTeX and no operator, and a space or a mark of a sentence at an end of it;
+  on lines of their own the two hold a formula of whatever is there. An empty line ends the search for
   the end of `$$`; words after it on its line go on as the paragraph's.
 - **Elements, no HTML of a string**, as the rest of the text. Temml is told
   to trust nothing: LaTeX that asks for a link, a picture, a class or a
@@ -5513,9 +5516,11 @@ What the build chose besides, on the same day:
   nothing to save, the editor writes the lesson's code into `workspace/` as
   it goes. 1.5 seconds for it, and docker's three of `StopDelay` after, keep
   it inside the five seconds of gradus's stop. One stopped while its
-  `docker run` runs is removed by its name at once, while `docker run` is
+  `docker run` runs is removed at once, while `docker run` is
   interrupted, and again once that has returned, for one the daemon made
-  meanwhile: a `docker run` that ignored its interrupt and was killed at
+  meanwhile — by gradus's labels, since until `docker run` has said that it made
+  one the name may be of another gradus's container, or of one gradus did not
+  start, which stay: a `docker run` that ignored its interrupt and was killed at
   `StopDelay` still ends inside the five seconds.
 - **Every question to the daemon has its time**: the look for containers a
   gradus before left, their removal, the volume of the cache and the logs of
@@ -10916,9 +10921,12 @@ and the orchestrator of the work.
   a line; `search_journal` gives it with its lesson, and by no text, as
   `goal.confirmed`. The prompt's part says besides that writing a kit takes
   minutes, in which the learner sees only the words before it.
-- **A call that ran out of its turns or its time once it had written a draft** is
-  not said to be too long a message: the draft stays, and «Продолжай» goes on from
-  it. Any other call cut so asks for a shorter message, as before.
+- **A call that ran out of its turns or its time** is not said to be too long a
+  message. Once it had written a draft, the draft stays, and «Продолжай» goes on
+  from it. Of any other the words were «Напишите снова, короче» until 2026-12-23:
+  a local model, or a tutor that writes a kit, runs out of its time on a message
+  of one word. What the call did is in the journal and in the workspace, and the
+  next one goes on from it, so that the words say that, and «Продолжай».
 
 **Settled in the task of the card in the chat**, on 2026-12-22, by the agent and
 the orchestrator of the work.

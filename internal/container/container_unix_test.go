@@ -28,7 +28,7 @@ import (
 )
 
 // What follows runs a fake docker: a shell script with no daemon, which writes each of its calls
-// down. Its `docker ps` lists what the file ps holds; `stop` ends the container's program; `run` writes its arguments down, copies the
+// down. Its `docker ps` lists what the file ps holds, or, with none, what `run` made, though it failed later, and nothing removed, its name for its id; `stop` ends the container's program; `run` writes its arguments down, copies the
 // profile of seccomp it is given into the file seccomp, or fails with what the file run-fails
 // holds; `wait` waits until the container is removed, 137, or until the test writes its exit code
 // into exit-<name>; `logs` gives the file logs; `info` gives the file info, a Docker of
@@ -38,17 +38,25 @@ import (
 const fakeScript = `#!/bin/sh
 dir='%s'
 echo "$*" >> "$dir/calls"
+if [ "$1" = run ]; then
+    prev=; for a in "$@"; do
+        [ "$prev" = --name ] && name="$a"; prev="$a"
+        case "$a" in io.gradus.pid=*) pid="${a#io.gradus.pid=}" ;; esac
+    done
+    rm -f "$dir/gone-$name" "$dir/exit-$name"
+    grep -qs 'already in use' "$dir/run-fails" || echo "$pid" > "$dir/made-$name"
+fi
 case "$1" in
-ps) cat "$dir/ps" 2>/dev/null || true ;;
-rm) shift; shift; shift; for n in "$@"; do echo "$n" >> "$dir/removed"; touch "$dir/gone-$n"; done ;;
+ps) cat "$dir/ps" 2>/dev/null || for made in "$dir"/made-*; do
+        if [ -f "$made" ]; then echo "${made##*/made-} running $(cat "$made")"; fi
+    done ;;
+rm) shift; shift; shift; for n in "$@"; do echo "$n" >> "$dir/removed"; rm -f "$dir/made-$n"; touch "$dir/gone-$n"; done ;;
 info)
     if [ -f "$dir/info-fails" ]; then cat "$dir/info-fails" >&2; exit 1; fi
     cat "$dir/info" 2>/dev/null || echo '{"MemTotal":8589934592,"MemoryLimit":true,"SwapLimit":true,"PidsLimit":true}' ;;
 volume) echo "$3" ;;
 stop) echo "$4" >> "$dir/stopped"; touch "$dir/gone-$4" ;;
 run)
-    prev=; for a in "$@"; do [ "$prev" = --name ] && name="$a"; prev="$a"; done
-    rm -f "$dir/gone-$name" "$dir/exit-$name"
     printf '%%s\n' "$@" > "$dir/run-args"
     for a in "$@"; do case "$a" in seccomp=*) cp "${a#seccomp=}" "$dir/seccomp" ;; esac; done
     if [ -f "$dir/run-fails" ]; then cat "$dir/run-fails" >&2; exit 125; fi
@@ -1170,7 +1178,9 @@ func TestTheContainerOfAGradusKilledMeanwhileGivesItsName(t *testing.T) {
 func TestAStopDuringARunThatIgnoresItsInterruptEndsInTime(t *testing.T) {
 	m := manager(t, time.Minute)
 	defer m.Hold(testCourse)()
-	// docker run that ignores Ctrl+C, and is killed only at docker.StopDelay.
+	// docker run that ignores Ctrl+C, and is killed only at docker.StopDelay; Docker lists a container of this
+	// gradus's each time it is asked.
+	m.docker.write("ps", fmt.Sprintf("%s created %d\n", Name(1000, testCourse), os.Getpid()))
 	stubborn := strings.Replace(fmt.Sprintf(fakeScript, m.docker.dir), "run)\n", "run)\n    trap '' INT; sleep 30\n", 1)
 	m.docker.script(stubborn)
 	if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
@@ -1179,7 +1189,7 @@ func TestAStopDuringARunThatIgnoresItsInterruptEndsInTime(t *testing.T) {
 	time.Sleep(200 * time.Millisecond)
 	began := time.Now()
 	m.quit()
-	// Removed by its name at once, while docker run is interrupted.
+	// Removed at once, while docker run is interrupted.
 	m.removed(t, 1)
 	if elapsed := time.Since(began); elapsed > time.Second {
 		t.Errorf("the first removal came %v after the stop", elapsed)
@@ -1191,6 +1201,42 @@ func TestAStopDuringARunThatIgnoresItsInterruptEndsInTime(t *testing.T) {
 	}
 	// And again once docker run has ended, for one the daemon made meanwhile.
 	m.removed(t, 2)
+}
+
+// A stop while `docker run` runs, before it is known whose container has the name, removes this gradus's
+// alone: not another gradus's, nor one gradus did not start, which docker ps does not list.
+func TestAStopDuringTheRunLeavesTheContainerOfAnother(t *testing.T) {
+	for name, listed := range map[string]string{
+		"of another gradus":    fmt.Sprintf("0123 running %d\n", os.Getppid()),
+		"gradus did not start": "\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			m := manager(t, time.Minute)
+			defer m.Hold(testCourse)()
+			m.docker.write("ps", listed)
+			m.docker.script(strings.Replace(fmt.Sprintf(fakeScript, m.docker.dir), "run)\n", "run)\n    touch \"$dir/runs\"; sleep 30\n", 1))
+			if _, err := m.Start(context.Background(), testCourse, testKit, t.TempDir()); err != nil {
+				t.Fatal(err)
+			}
+			for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+				if _, err := os.Stat(filepath.Join(m.docker.dir, "runs")); err == nil {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatal("docker run does not run")
+				}
+			}
+			m.quit()
+			waiting, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			if err := m.Wait(waiting); err != nil {
+				t.Fatal(err)
+			}
+			if removed := m.docker.lines("removed"); removed != nil {
+				t.Errorf("the containers removed are %q, want none", removed)
+			}
+		})
+	}
 }
 
 func TestACourseLeftIsForgotten(t *testing.T) {

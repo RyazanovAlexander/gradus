@@ -31,6 +31,22 @@ const MONEY = /^\d[^\\]*?(?:[^\P{L}A-Za-z\p{Script=Greek}]{2,}|[\s(][A-Za-z]{2,}
 const WORD_BEFORE = /[A-Za-z0-9_]/;
 const WORD_AFTER = /^(?!(?:th|st|nd|rd|s)\b)[A-Za-z0-9_({]/;
 
+/** What a formula has and a sentence has not: a sign of LaTeX, or an operator between spaces. */
+const SIGN = /[\\^_{}=]|\s[-+*/<>]\s/;
+
+/** Words: a letter neither Latin nor Greek, two words of two letters and more in a row, or one of three alone, "and", or none, only marks. */
+const WORDS =
+    /[^\P{L}A-Za-z\p{Script=Greek}]|(?<!\p{L})\p{L}{2,}[\s,.;:]+\p{L}{2,}|^[\s,.;:()]*(?:[A-Za-z]{3,}[\s,.;:()]*)?$/u;
+
+/**
+ * Whether what stands between two dollars and two is the sentence between two mentions of them, the shell's
+ * own number of its process or a dollar of make: "$$ in the shell and $$ in make". A mark of a sentence or a
+ * space is at one end of it at least, or code is in it.
+ */
+function isSentence(between: string): boolean {
+    return between.includes('`') || (/^[\s,.;:)]|[\s(]$/.test(between) && !SIGN.test(between) && WORDS.test(between));
+}
+
 /** Where `close` stands in `text` from `start` on, before `end`, not escaped; a dollar within braces, as in \text{if $x$}, closes nothing. -1 for nowhere. */
 function closing(text: string, start: number, end: number, close: string): number {
     let depth = 0;
@@ -59,6 +75,8 @@ function isInline(tex: string, before: string, after: string): boolean {
         // The sign of money in brackets, "($) and ($)".
         !tex.startsWith(')') &&
         !WORD_BEFORE.test(before) &&
+        // The second dollar of two that opened nothing.
+        !(before === '$' && isSentence(tex)) &&
         !WORD_AFTER.test(after) &&
         (tex.includes('\\') || !MONEY.test(tex))
     );
@@ -83,7 +101,7 @@ export function formulaAt(text: string, index: number): FormulaOf | null {
     const is =
         open === '$'
             ? isInline(tex, text.slice(Math.max(0, index - 1), index), text.slice(end, end + 3))
-            : tex.trim() !== '';
+            : tex.trim() !== '' && !(open === '$$' && isSentence(tex));
     return is ? { tex: tex.trim(), display: open === '$$' ? 'block' : 'inline', source: text.slice(index, end) } : null;
 }
 
@@ -128,9 +146,12 @@ function readAt(lines: string[], index: number, text: string, writing: boolean):
         if (at !== -1) {
             const after = line.slice(at + close.length);
             const [marked = '', mark = ''] = MARK.exec(after) ?? [];
-            const tex = [...read, line.slice(0, at)].join('\n').slice(open.length).trim();
+            const between = [...read, line.slice(0, at)].join('\n').slice(open.length);
+            const tex = between.trim();
             const source = [...read, line.slice(0, at + close.length) + mark].join('\n');
-            return tex === ''
+            // Marks on lines of their own hold a formula whatever it is of.
+            const apart = between.startsWith('\n') && between.endsWith('\n');
+            return tex === '' || (open === '$$' && !apart && isSentence(between))
                 ? null
                 : { tex: tex + mark, display: 'block', source, rest: after.slice(marked.length), last: i };
         }
@@ -156,7 +177,8 @@ function unclosed(line: string): number {
             if (end === -1) {
                 return i;
             }
-            i = end + 1;
+            // The second mark of a sentence may open a formula.
+            i = isSentence(line.slice(i + 2, end)) ? i + 1 : end + 1;
         }
     }
     return -1;
@@ -164,7 +186,13 @@ function unclosed(line: string): number {
 
 /** What the parsed text holds of a formula: an element of Formula.tsx's, with no children. */
 function element({ tex, display, source }: FormulaOf) {
-    return { name: FORMULA, tagName: FORMULA, attributes: {}, properties: { tex, display, source }, children: [] };
+    return {
+        name: FORMULA,
+        tagName: FORMULA,
+        attributes: {},
+        properties: { tex, display, source },
+        children: [],
+    };
 }
 
 function parseInline({ source, index }: InlineParseContext) {

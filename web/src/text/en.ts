@@ -635,8 +635,8 @@ export const en = {
                 'You are not signed in to the provider’s program. Start it, sign in by its own way and write to the tutor again.',
             'too-old': 'The provider’s program is out of date. Update it and write to the tutor again.',
             locked: 'The call was stopped: the provider’s program showed the model more than gradus’s tools. Check its plugins and the machine’s settings, or update gradus.',
-            turns: 'The tutor ran out of turns. Write again, shorter.',
-            timeout: 'The tutor did not answer in the time given. Write again, shorter.',
+            turns: 'The tutor ran out of turns before it finished. What it did is saved: write “Go on”, and it goes on.',
+            timeout: 'The tutor did not finish in the time given. What it did is saved: write “Go on”, and it goes on.',
             unauthorized:
                 'The provider did not accept the key. Set the key in GRADUS_API_KEY or check the one set, and restart gradus.',
             'rate-limited':

@@ -100,7 +100,7 @@ var (
 	// removeTimeout is how long a removal of a container is given before docker is interrupted.
 	// A stop removes a running container at once: removeTimeout, and docker.StopDelay at most after
 	// it, within the five seconds gradus waits when it stops. One stopped while `docker run` runs is
-	// removed by its name at once, while `docker run` is interrupted, and again once that has
+	// removed by its labels at once, while `docker run` is interrupted, and again once that has
 	// returned — at its interrupt, or killed at docker.StopDelay —, so that one the daemon created
 	// meanwhile goes too: three seconds and removeTimeout, within the five again, for a docker that
 	// ignores its interrupt.
@@ -231,8 +231,9 @@ type box struct {
 	// kit is the course's kit, whose image the container runs.
 	kit   kits.Kit
 	state image.State
-	// created is set once `docker run` has returned: the container may be there from then on.
-	created bool
+	// created is set once `docker run` has returned: the container may be there from then on. named is set
+	// when it said that it made one: the name is this container's until its removal.
+	created, named bool
 	// taken is set once the course is this gradus's (Config.Take): a container of the box's name is
 	// another's until then, and is not removed. refused is set when it is not, or when the container of its
 	// name is not one of this gradus's or of one before (unname): nothing is there to stop.
@@ -349,11 +350,11 @@ func (m *Manager) unname(ctx context.Context, id string) (left bool, whose strin
 	return true, ""
 }
 
-// listing is a container as Docker lists it: whether another gradus, by the label of its pid, is alive, and
-// whether the container has ended.
+// listing is a container as Docker lists it: whether it is this gradus's, by the label of its pid, whether
+// another gradus, by that label, is alive, and whether the container has ended.
 type listing struct {
-	id           string
-	living, over bool
+	id                string
+	own, living, over bool
 }
 
 // listed are the containers of the label and the uid, and of the filters too.
@@ -373,7 +374,8 @@ func (m *Manager) listed(ctx context.Context, filters ...string) ([]listing, err
 		each := listing{id: fields[0], over: fields[1] == "exited" || fields[1] == "dead"}
 		if len(fields) > 2 {
 			n, err := strconv.Atoi(fields[2])
-			each.living = err == nil && n > 0 && n != m.pid && alive(n)
+			each.own = err == nil && n == m.pid
+			each.living = err == nil && n > 0 && !each.own && alive(n)
 		}
 		there = append(there, each)
 	}
@@ -691,7 +693,7 @@ func (m *Manager) run(c *course, b *box, previous *box, tag, workspacePath strin
 		}
 	}
 	m.mu.Lock()
-	b.created, b.refused = whose == "", whose != ""
+	b.created, b.named, b.refused = whose == "", err == nil, whose != ""
 	if err == nil {
 		delete(m.stuck, c.id) // Docker gives a name again only once its container is gone.
 	}
@@ -1034,12 +1036,15 @@ func (m *Manager) end(c *course, b *box, crashed *image.State) {
 	if crashed != nil && !b.stopping {
 		b.state = *crashed
 	}
-	created := b.created
+	created, named := b.created, b.named
 	m.mu.Unlock()
 	b.cancel()
-	if created {
-		// Written before gone is closed, and read once it is (Remove).
+	// Written before gone is closed, and read once it is (Remove).
+	switch {
+	case created && named:
 		b.removeErr = m.remove(b.name)
+	case created:
+		b.removeErr = m.removeOwn(c.id)
 	}
 	b.transport.CloseIdleConnections()
 	m.mu.Lock()
@@ -1069,6 +1074,26 @@ func (m *Manager) end(c *course, b *box, crashed *image.State) {
 func (m *Manager) remove(name string) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(m.ctx), removeTimeout)
 	defer cancel()
+	return m.removeIn(ctx, name)
+}
+
+// removeOwn removes, in the time of remove, the containers of the course with the id that this gradus made,
+// by its labels, not by their name: where `docker run` did not say that it made one, the name may be of a
+// container of another gradus, or of one gradus did not start, which stays (unname).
+func (m *Manager) removeOwn(id string) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(m.ctx), removeTimeout)
+	defer cancel()
+	there, err := m.listed(ctx, "--filter", "label="+CourseLabel+"="+id)
+	for _, each := range there {
+		if each.own {
+			err = errors.Join(err, m.removeIn(ctx, each.id))
+		}
+	}
+	return err
+}
+
+// removeIn removes the container of the name, or of Docker's id, in ctx.
+func (m *Manager) removeIn(ctx context.Context, name string) error {
 	_, err := m.cli.Run(ctx, "rm", "--force", "--volumes", name)
 	if failed := new(docker.Error); errors.As(err, &failed) && strings.Contains(failed.Stderr, "No such container") {
 		return nil
@@ -1077,7 +1102,7 @@ func (m *Manager) remove(name string) error {
 }
 
 // stop stops the course's container on purpose, whatever its state. One whose `docker run` has
-// returned is removed now. One whose `docker run` runs is removed by its name now, while that is
+// returned is removed now. One whose `docker run` runs is removed by its labels now, while that is
 // interrupted — the daemon may have created it already, and docker may take docker.StopDelay to
 // end —, and again by the one that started it once it has returned, for one created meanwhile.
 func (m *Manager) stop(c *course, b *box) {
@@ -1091,7 +1116,7 @@ func (m *Manager) stop(c *course, b *box) {
 		return
 	}
 	if taken {
-		_ = m.remove(b.name)
+		_ = m.removeOwn(c.id)
 	}
 }
 

@@ -1588,4 +1588,33 @@ describe('Chat and a deletion it did not hear of', () => {
         expect(leave).not.toHaveBeenCalled();
         expect(field().value).toBe('Длинный ответ');
     });
+
+    // The text a card asked for, sent.
+    const sentCard = [
+        entry(91, 'call.started', { cause: 1, provider: 'openai' }),
+        entry(92, 'call.tool', { call: 91, name: 'ask_text', input: { title: 'Где вы пишете на Go?' } }, 'model'),
+        entry(93, 'call.result', { call: 91, tool: 92, text: 'shown', failed: false }),
+        entry(94, 'call.ended', { call: 91, outcome: 'answered' }),
+        entry(95, 'widget.answered', { tool: 92, answer: { text: 'В сервисах' } }, 'learner'),
+    ];
+
+    it('takes the answer of a card that is sent for no text to lose, and the same answer being changed for one', async () => {
+        const { s, leave, read } = await refused();
+        await s.entries(...sentCard);
+        await s.give({ kind: 'call', call: 0 });
+        const text = screen.getByRole('textbox', { name: 'Где вы пишете на Go?' }) as HTMLTextAreaElement;
+        expect(text.value).toBe('В сервисах');
+        await userEvent.click(screen.getByRole('button', { name: texts.ru.widgets.change }));
+        await s.give({ kind: 'closed' });
+        await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
+        await screen.findByText(/Обновите страницу/);
+        expect(leave).not.toHaveBeenCalled();
+        expect(text.value).toBe('В сервисах');
+
+        cleanup();
+        const again = await refused();
+        await again.s.entries(...sentCard);
+        await again.s.give({ kind: 'closed' });
+        await vi.waitFor(() => expect(again.leave).toHaveBeenCalledTimes(1));
+    });
 });

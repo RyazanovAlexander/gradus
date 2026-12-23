@@ -12,7 +12,10 @@ function found(text: string, writing = false): string[][] {
         if (Array.isArray(node)) {
             node.forEach(walk);
         } else if (typeof node === 'object' && node !== null) {
-            const { tagName, properties } = node as { tagName?: string; properties?: Record<string, string> };
+            const { tagName, properties } = node as {
+                tagName?: string;
+                properties?: Record<string, string>;
+            };
             if (tagName === FORMULA && properties !== undefined) {
                 const { display = '', tex = '', source = '' } = properties;
                 formulas.push([display, display === 'open' ? source : tex]);
@@ -66,6 +69,13 @@ describe('the formulas of the text', () => {
         ['an assignment', '$a=$b;'],
         ['parameters', '$1, $2, $3'],
         ["the shell's own variables", 'PID $$ и $? и $!'],
+        ['the shell and make in one line', 'In bash $$ is the PID, and in make $$ is a dollar.'],
+        ['the shell and make in Russian', 'В bash $$ — номер процесса, а в make $$ и есть доллар'],
+        ['two of them and a word between', '$$ и $$, ($$) and ($$), kill $$; echo $$'],
+        ['two of them and code between', 'PID $$ в `sh` = $$'],
+        ['two of them over lines', 'PID is $$ in shell\nand kill $$ too'],
+        ['one of them at the end of a line', 'номер — $$\nи снова $$ тут'],
+        ['two of them at the start of a paragraph', '$$ is the PID in shell\nand $$ in make'],
         ['a prompt', '$ go run main.go\n$ ls'],
         ['dollars escaped', '\\$5 и \\$6$'],
         ['code', '`$x$` и `\\(y\\)`'],
@@ -92,6 +102,14 @@ describe('the formulas of the text', () => {
         ['two with words between', '$$\na\n$$ и\n$$\nb\n$$', block('a', 'b')],
         ['two and words on their lines', '$$\na\n$$ и $$\n+ b\n$$ тоже\nвот `$$`', block('a', '+ b')],
         ['one opened after words', 'Вот: $$\na\n- b\n$$\nдальше\n$$c$$', block('a\n- b', 'c')],
+        ['with spaces at the marks', '$$ x + y $$ и $$ ab $$ и $$ 2 \\sin x $$', block('x + y', 'ab', '2 \\sin x')],
+        [
+            'of words',
+            '$$ путь = скорость * время $$, $$ путь / время $$',
+            block('путь = скорость * время', 'путь / время'),
+        ],
+        ['of a word on lines of its own', '$$\nпуть\n$$', block('путь')],
+        ['after a mention of the shell', 'В sh $$ — номер, а вот $$\na\n+ b\n$$', block('a\n+ b')],
         ['between \\[ and \\], with words after it', '\\[\na\n\\] где', block('a')],
         ['in an item and after one', '- пункт\n  $$\n  x\n  $$\n  хвост\n\n1. a\n   $$y$$', block('x', 'y')],
         ['in a quote', '> $$\n> x\n> $$', block('x')],
@@ -127,7 +145,9 @@ describe('the formulas of the text', () => {
             extensions: [formulasExtension(false)],
         });
         expect(children.map((node) => node.type)).toEqual(['paragraph', 'paragraph']);
-        const [first] = children as { children: { type: string; value?: string }[] }[];
+        const [first] = children as {
+            children: { type: string; value?: string }[];
+        }[];
         expect(first?.children.map(({ type, value }) => value ?? type)).toEqual([
             'Вот:',
             'inlineComponent',
@@ -161,6 +181,7 @@ describe('the formulas of the text', () => {
         ['formulas opened on lines', '\\[\na\n'.repeat(25000)],
         ['blocks closed and opened on lines', 'a $$b\n$$ c\n'.repeat(12000)],
         ['a line of blocks', '$$a$$ '.repeat(20000)],
+        ['long words between dollars', `$$ ${'x'.repeat(3900)}$$`.repeat(25)],
         ['an amount and words', '$5 a'.repeat(30000)],
         ['blocks opened on lines', 'a\n$$b{\n'.repeat(17000)],
     ])(
@@ -184,6 +205,7 @@ describe('splitFormulas', () => {
         expect(splitFormulas('Чему равно $x^2$ при $$y$$?')).toEqual(['Чему равно ', a, ' при ', b, '?']);
         expect(splitFormulas('$x^2$')).toEqual([a]);
         expect(splitFormulas('**5** или `$x$`, \\$x$ и `один')).toEqual(['**5** или `$x$`, \\$x$ и `один']);
+        expect(splitFormulas('Что такое $$ в bash и $$ в make?')).toEqual(['Что такое $$ в bash и $$ в make?']);
         expect(splitFormulas('')).toEqual([]);
     });
 });
