@@ -236,6 +236,23 @@ func TestSeenBefore(t *testing.T) {
 	c.done(t, WriteName, in{"path": "lesson-1/part.go", "content": "next"})
 }
 
+// TestAPageOfAFileSeenWholeForgetsNothing: a long file the tutor wrote, or was given with a check, is seen
+// whole still once it reads a page of it again; one the learner changed meanwhile is not.
+func TestAPageOfAFileSeenWholeForgetsNothing(t *testing.T) {
+	c := newCourse(t, "lesson-1")
+	text := long(60_000)
+	path := "lesson-1/long.go"
+	c.done(t, WriteName, in{"path": path, "content": text})
+	c.done(t, ReadName, in{"path": path, "page": 2})
+	c.done(t, WriteName, in{"path": path, "content": "next"})
+	c.holds(t, path, "next")
+
+	c.done(t, WriteName, in{"path": path, "content": text})
+	write(t, filepath.Join(c.workspace, path), text+"// The learner's.\n")
+	c.done(t, ReadName, in{"path": path, "page": 2})
+	c.refused(t, WriteName, in{"path": path, "content": "next"}, "you have not seen 1,")
+}
+
 // TestTheFirstLineOfAPageIsReadBack: whatever the file is named, the line names the page to Seen.
 func TestTheFirstLineOfAPageIsReadBack(t *testing.T) {
 	for _, path := range []string{"a.go", `quote".go`, `back\slash`, "line\nbreak", "урок, 1 bytes, sha256 000000000000, page 9 of 9:"} {

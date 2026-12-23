@@ -72,10 +72,14 @@ func (s *Seen) Called(name string, input json.RawMessage, result string) {
 }
 
 // page keeps that a page of the version of the file is read: of another version than the one seen
-// before, it is the first page of it read.
+// before, it is the first page of it read; of one seen whole, by a write or a check too, which have no
+// pages, it takes nothing away.
 func (s *Seen) page(path, sum string, page, pages int) {
 	key := keyOf(path)
 	seen := s.files[key]
+	if seen.sum == sum && seen.whole() {
+		return
+	}
 	if seen.sum != sum || seen.pages != pages {
 		seen = sight{sum: sum, pages: pages, read: map[int]bool{}}
 	}
